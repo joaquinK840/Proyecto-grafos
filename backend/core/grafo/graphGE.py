@@ -1,13 +1,17 @@
 if __package__.startswith("backend."):
     from .graph import Graph
+    from .spanning_tree_result import SpanningTreeResult
     from ..vertice.vertexGE import VertexGE
     from ..arista.edgeGE import EdgeGE
     from .funciones.find_unique_vertex import find_unique_vertex
+    from .funciones.minimum_spanning_tree import minimum_spanning_tree_from_base
 else:
     from core.grafo.graph import Graph
+    from core.grafo.spanning_tree_result import SpanningTreeResult
     from core.vertice.vertexGE import VertexGE
     from core.arista.edgeGE import EdgeGE
     from core.grafo.funciones.find_unique_vertex import find_unique_vertex
+    from core.grafo.funciones.minimum_spanning_tree import minimum_spanning_tree_from_base
 
 
 class GraphGE(Graph):
@@ -47,3 +51,7 @@ class GraphGE(Graph):
             GraphValidationError: if a rule is broken.
         """
         self.get_base()
+
+    def minimum_spanning_tree_from_base(self) -> SpanningTreeResult:
+        """Build a foot-accessible minimum spanning tree without mutating GE."""
+        return minimum_spanning_tree_from_base(self)

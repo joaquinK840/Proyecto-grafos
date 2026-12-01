@@ -19,9 +19,13 @@ export function EdgeList({ rows }: EdgeListProps) {
           {rows.map((row) => (
             <li
               key={row.id}
-              className={`edge-row ${row.highlighted ? "is-route" : ""} ${
-                row.available ? "" : "is-unavailable"
-              }`}
+              className={[
+                "edge-row",
+                row.highlighted ? "is-route" : "",
+                row.planningRole === "tree" ? "is-tree" : "",
+                row.planningRole === "covered" ? "is-covered" : "",
+                row.available ? "" : "is-unavailable",
+              ].join(" ")}
             >
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-slate-100">

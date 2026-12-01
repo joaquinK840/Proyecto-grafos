@@ -271,6 +271,12 @@ button:focus-visible {
   --node-stroke: #a5b4fc;
 }
 
+.node-selectedTower,
+.tone-selectedTower {
+  --node-fill: #064e3b;
+  --node-stroke: #34d399;
+}
+
 .node-transit,
 .tone-transit,
 .node-intersection,
@@ -325,6 +331,18 @@ button:focus-visible {
 
 .graph-link.link-corridor {
   stroke: #64748b;
+}
+
+.graph-link.is-tree {
+  stroke: #22d3ee;
+  stroke-width: 4px;
+  stroke-opacity: 1;
+}
+
+.graph-link.is-covered {
+  stroke: #fbbf24;
+  stroke-width: 4px;
+  stroke-opacity: 1;
 }
 
 .graph-link.is-route {
@@ -428,6 +446,16 @@ button:focus-visible {
 .connection-item.is-route,
 .edge-row.is-route {
   border-color: rgb(52 211 153 / 45%);
+}
+
+.connection-item.is-tree,
+.edge-row.is-tree {
+  border-color: rgb(34 211 238 / 45%);
+}
+
+.connection-item.is-covered,
+.edge-row.is-covered {
+  border-color: rgb(251 191 36 / 45%);
 }
 
 .connection-item.is-unavailable,

@@ -37,7 +37,12 @@ function describeCorridor(edge: EdgeGM): string {
  * @param route Edge ids of the fastest route.
  * @returns Fields (coordinates, degree, route membership) and incident corridors.
  */
-function describeVertex(vertex: VertexGM, edges: EdgeGM[], route: Set<string>): VertexDetail {
+function describeVertex(
+  vertex: VertexGM,
+  edges: EdgeGM[],
+  route: Set<string>,
+  covered: Set<string>,
+): VertexDetail {
   const style = ROLE_STYLES[vertex.role];
   const incident = incidentEdges(edges, vertex.id);
   return {
@@ -51,6 +56,10 @@ function describeVertex(vertex: VertexGM, edges: EdgeGM[], route: Set<string>): 
         label: "En ruta más rápida",
         value: incident.some((edge) => route.has(edge.id)) ? "Sí" : "No",
       },
+      {
+        label: "Bajo vigilancia",
+        value: incident.some((edge) => covered.has(edge.id)) ? "Sí" : "No",
+      },
     ],
     connections: incident.map((edge) => ({
       edgeId: edge.id,
@@ -58,6 +67,7 @@ function describeVertex(vertex: VertexGM, edges: EdgeGM[], route: Set<string>): 
       summary: describeCorridor(edge),
       available: edge.available,
       highlighted: route.has(edge.id),
+      planningRole: covered.has(edge.id) ? "covered" : undefined,
     })),
   };
 }
@@ -69,9 +79,18 @@ function describeVertex(vertex: VertexGM, edges: EdgeGM[], route: Set<string>): 
  * @param routeEdgeIds Edge ids of the fastest entry→exit route, to highlight them.
  * @returns View with entry/exit/intersections, corridor travel times and the route.
  */
-export function buildMazeView(data: MazeGraphData, routeEdgeIds: string[]): GraphView {
+export function buildMazeView(
+  data: MazeGraphData,
+  routeEdgeIds: string[],
+  coveredCorridorIds: string[] = [],
+): GraphView {
   const byId = new Map(data.vertices.map((vertex) => [vertex.id, vertex]));
   const route = new Set(routeEdgeIds);
+  const covered = new Set(coveredCorridorIds);
+  const legend = [...LEGEND];
+  if (covered.size) {
+    legend.push({ kind: "link", tone: "covered", label: "Corredor vigilado" });
+  }
 
   return {
     kind: "gm",
@@ -92,21 +111,27 @@ export function buildMazeView(data: MazeGraphData, routeEdgeIds: string[]): Grap
       label: `t ${formatSeconds(edge.travel_time)}`,
       available: edge.available,
       highlighted: route.has(edge.id),
+      planningRole: covered.has(edge.id) ? "covered" : undefined,
     })),
-    legend: LEGEND,
+    legend,
     edgeRows: data.edges.map((edge) => ({
       id: edge.id,
       endpoints: `${edge.v1} — ${edge.v2}`,
-      typeLabel: route.has(edge.id) ? "Corredor · ruta" : "Corredor",
+      typeLabel: [
+        "Corredor",
+        route.has(edge.id) ? "ruta" : "",
+        covered.has(edge.id) ? "vigilado" : "",
+      ].filter(Boolean).join(" · "),
       metrics: describeCorridor(edge),
       statusLabel: edge.available ? "Disponible" : "Inhabilitado",
       available: edge.available,
       highlighted: route.has(edge.id),
+      planningRole: covered.has(edge.id) ? "covered" : undefined,
     })),
     vertexIds: data.vertices.map((vertex) => vertex.id),
     describeVertex: (vertexId) => {
       const vertex = byId.get(vertexId);
-      return vertex ? describeVertex(vertex, data.edges, route) : null;
+      return vertex ? describeVertex(vertex, data.edges, route, covered) : null;
     },
   };
 }

@@ -1,3 +1,5 @@
+from typing import Optional
+
 from pydantic import BaseModel, ConfigDict
 
 if __package__.startswith("backend."):
@@ -21,6 +23,7 @@ class VertexGEInput(BaseModel):
     x: float
     y: float
     position_type: PositionType
+    watch_radius: Optional[float] = None
 
 
 class VertexGEResponse(BaseModel):
@@ -31,6 +34,7 @@ class VertexGEResponse(BaseModel):
     y: float
     position_type: PositionType
     neighbors: list[str]
+    watch_radius: Optional[float]
 
     @classmethod
     def from_entity(cls, vertex: VertexGE) -> "VertexGEResponse":
@@ -48,4 +52,5 @@ class VertexGEResponse(BaseModel):
             y=vertex.get_y(),
             position_type=vertex.get_position_type(),
             neighbors=[neighbor.get_id() for neighbor in vertex.get_neighbors()],
+            watch_radius=vertex.get_watch_radius(),
         )

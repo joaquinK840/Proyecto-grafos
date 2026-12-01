@@ -58,9 +58,13 @@ export function VertexDetails({ detail, onSelect }: VertexDetailsProps) {
                     <button
                       type="button"
                       onClick={() => onSelect(connection.neighborId)}
-                      className={`connection-item ${connection.highlighted ? "is-route" : ""} ${
-                        connection.available ? "" : "is-unavailable"
-                      }`}
+                      className={[
+                        "connection-item",
+                        connection.highlighted ? "is-route" : "",
+                        connection.planningRole === "tree" ? "is-tree" : "",
+                        connection.planningRole === "covered" ? "is-covered" : "",
+                        connection.available ? "" : "is-unavailable",
+                      ].join(" ")}
                     >
                       <span className="font-medium text-slate-100">
                         {connection.edgeId} → {connection.neighborId}

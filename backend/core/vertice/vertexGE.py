@@ -1,3 +1,5 @@
+from typing import Optional
+
 if __package__.startswith("backend."):
     from .vertexMain import VertexMain
     from .position_type import PositionType
@@ -17,7 +19,14 @@ class VertexGE(VertexMain):
         - The position type (base, tower candidate, transit or heliport).
     """
 
-    def __init__(self, vertex_id: str, x: float, y: float, position_type: PositionType):
+    def __init__(
+        self,
+        vertex_id: str,
+        x: float,
+        y: float,
+        position_type: PositionType,
+        watch_radius: Optional[float] = None,
+    ):
         """Create a GE vertex.
 
         Receives:
@@ -36,6 +45,14 @@ class VertexGE(VertexMain):
         """
         super().__init__(vertex_id, x, y)
         self._position_type = self._validate_position_type(position_type)
+        if self.is_tower_candidate():
+            if watch_radius is None:
+                raise ValueError("tower candidates require watch_radius")
+            self._watch_radius = validate_positive(watch_radius, "watch_radius")
+        elif watch_radius is not None:
+            raise ValueError("watch_radius is only valid for tower candidates")
+        else:
+            self._watch_radius = None
 
     def _validate_coordinate(self, value, field_name: str) -> float:
         """Validate a coordinate with the GE rule.
@@ -92,6 +109,10 @@ class VertexGE(VertexMain):
             bool: True if the position type is TOWER_CANDIDATE.
         """
         return self._position_type is PositionType.TOWER_CANDIDATE
+
+    def get_watch_radius(self) -> Optional[float]:
+        """Return the candidate tower's coverage radius, if applicable."""
+        return self._watch_radius
 
     def is_heliport(self) -> bool:
         """Tell whether this position is a heliport.

@@ -81,6 +81,8 @@ export function GraphCanvas({
                 `link-${link.tone}`,
                 link.available ? "" : "is-unavailable",
                 link.highlighted ? "is-route" : "",
+                link.planningRole === "tree" ? "is-tree" : "",
+                link.planningRole === "covered" ? "is-covered" : "",
               ].join(" ");
               return (
                 <g key={link.id}>

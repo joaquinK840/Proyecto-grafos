@@ -47,5 +47,7 @@ export function GraphLegend({ items }: GraphLegendProps) {
 function legendLinkClass(tone: string): string {
   if (tone === "unavailable") return "graph-link link-path is-unavailable";
   if (tone === "route") return "graph-link link-corridor is-route";
+  if (tone === "tree") return "graph-link link-path is-tree";
+  if (tone === "covered") return "graph-link link-corridor is-covered";
   return `graph-link link-${tone}`;
 }

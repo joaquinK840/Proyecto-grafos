@@ -1,9 +1,16 @@
-class MinHeap:
+from typing import Generic, TypeVar
+
+
+Priority = TypeVar("Priority")
+Item = TypeVar("Item")
+
+
+class MinHeap(Generic[Priority, Item]):
     """Binary min-heap used as a priority queue.
 
-    Stores (priority, item) pairs in an array-backed complete binary tree
-    where every parent has a priority lower than or equal to its children,
-    so the minimum is always at index 0.
+    Stores (priority, item) pairs in an array-backed complete binary tree.
+    Priorities may be any mutually comparable values; the minimum is always
+    at index 0.
 
     Ties between equal priorities are broken by insertion order (FIFO),
     which keeps algorithms such as Dijkstra deterministic and avoids ever
@@ -22,10 +29,10 @@ class MinHeap:
             ``_items`` holds tuples (priority, sequence, item); ``_sequence``
             is a counter that increases on every push to break ties.
         """
-        self._items = []
+        self._items: list[tuple[Priority, int, Item]] = []
         self._sequence = 0
 
-    def push(self, priority: float, item) -> None:
+    def push(self, priority: Priority, item: Item) -> None:
         """Insert an item with the given priority.
 
         Receives:
@@ -41,7 +48,7 @@ class MinHeap:
         self._sequence += 1
         self._sift_up(len(self._items) - 1)
 
-    def pop(self) -> tuple:
+    def pop(self) -> tuple[Priority, Item]:
         """Remove and return the entry with the lowest priority.
 
         Receives: nothing.
@@ -62,7 +69,7 @@ class MinHeap:
             self._sift_down(0)
         return priority, item
 
-    def peek(self) -> tuple:
+    def peek(self) -> tuple[Priority, Item]:
         """Return the entry with the lowest priority without removing it.
 
         Receives: nothing.

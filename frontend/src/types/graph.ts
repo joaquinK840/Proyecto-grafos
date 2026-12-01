@@ -21,6 +21,7 @@ export interface VertexGE {
   x: number;
   y: number;
   position_type: PositionType;
+  watch_radius: number | null;
   neighbors: string[];
 }
 

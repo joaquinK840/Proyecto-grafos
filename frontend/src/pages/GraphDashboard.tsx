@@ -6,6 +6,7 @@ import { GraphCanvas } from "../components/graph/GraphCanvas";
 import { GraphLegend } from "../components/graph/GraphLegend";
 import { GraphSelector } from "../components/graph/GraphSelector";
 import { TraversalPanel } from "../components/graph/TraversalPanel";
+import { TowerPlanPanel } from "../components/graph/TowerPlanPanel";
 import { VertexDetails } from "../components/graph/VertexDetails";
 import { AppHeader } from "../components/ui/AppHeader";
 import { Notice } from "../components/ui/Notice";
@@ -13,6 +14,7 @@ import { Panel } from "../components/ui/Panel";
 import { StatCard } from "../components/ui/StatCard";
 import { useScenario } from "../hooks/useScenario";
 import { useScenarioGraphs } from "../hooks/useScenarioGraphs";
+import { useTowerPlan } from "../hooks/useTowerPlan";
 import { buildElevatedView } from "../presentation/elevatedGraphView";
 import { formatSeconds } from "../presentation/formatters";
 import { buildMazeView } from "../presentation/mazeGraphView";
@@ -37,6 +39,9 @@ export function GraphDashboard() {
   const { graphs, isLoading: graphsLoading, error: graphsError } = useScenarioGraphs(
     scenario.summary,
   );
+  const { plan: towerPlan, isLoading: planLoading, error: planError } = useTowerPlan(
+    scenario.summary,
+  );
   const [kind, setKind] = useState<GraphKind>("ge");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [traversal, setTraversal] = useState<TraversalState | null>(null);
@@ -46,13 +51,17 @@ export function GraphDashboard() {
   const view = useMemo(() => {
     if (!graphs || !summary) return null;
     return kind === "ge"
-      ? buildElevatedView(graphs.ge)
-      : buildMazeView(graphs.gm, summary.shortest_maze_route_edges);
-  }, [graphs, kind, summary]);
+      ? buildElevatedView(graphs.ge, towerPlan)
+      : buildMazeView(
+          graphs.gm,
+          summary.shortest_maze_route_edges,
+          towerPlan?.covered_corridor_ids,
+        );
+  }, [graphs, kind, summary, towerPlan]);
 
   const detail = view && selectedId ? view.describeVertex(selectedId) : null;
   const visitOrder = traversal?.kind === kind ? traversal.visitOrder : null;
-  const error = scenario.error ?? graphsError;
+  const error = scenario.error ?? graphsError ?? planError;
 
   /**
    * Show another graph and clear the selection of the previous one.
@@ -180,6 +189,12 @@ export function GraphDashboard() {
           <aside className="space-y-4">
             <Panel title="Escenario" description="Carga la configuración de las redes GE y GM.">
               <ScenarioLoader summary={summary} onLoad={loadScenario} />
+            </Panel>
+            <Panel
+              title="Plan defensivo"
+              description="Árbol mínimo de GE y cobertura de corredores de GM."
+            >
+              <TowerPlanPanel plan={towerPlan} isLoading={planLoading} />
             </Panel>
             <Panel
               title="Exploración"

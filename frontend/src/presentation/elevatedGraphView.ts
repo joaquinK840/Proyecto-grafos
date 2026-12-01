@@ -1,5 +1,6 @@
 import type { EdgeGE, ElevatedGraphData, PositionType, VertexGE } from "../types/graph";
 import type { GraphView, LegendItem, NodeTone, VertexDetail } from "../types/graphView";
+import type { TowerPlan } from "../types/towerPlan";
 import { incidentEdges, oppositeEnd } from "./edgeHelpers";
 import { formatCoordinates, formatNumber, formatSeconds } from "./formatters";
 
@@ -69,15 +70,25 @@ function connectionLabel(edge: EdgeGE): string {
  * @param edges Every GE edge.
  * @returns Fields (type, coordinates, degree) and incident connections.
  */
-function describeVertex(vertex: VertexGE, edges: EdgeGE[]): VertexDetail {
+function describeVertex(
+  vertex: VertexGE,
+  edges: EdgeGE[],
+  selectedTowers: Set<string>,
+  treeEdges: Set<string>,
+): VertexDetail {
   const style = POSITION_STYLES[vertex.position_type];
   const incident = incidentEdges(edges, vertex.id);
+  const isSelectedTower = selectedTowers.has(vertex.id);
   return {
     id: vertex.id,
-    typeLabel: style.label,
-    tone: style.tone,
+    typeLabel: isSelectedTower ? "Torre seleccionada" : style.label,
+    tone: isSelectedTower ? "selectedTower" : style.tone,
     fields: [
       { label: "Coordenadas", value: formatCoordinates(vertex.x, vertex.y) },
+      ...(vertex.watch_radius === null
+        ? []
+        : [{ label: "Radio de vigilancia", value: formatNumber(vertex.watch_radius) }]),
+      ...(isSelectedTower ? [{ label: "Plan", value: "Torre seleccionada" }] : []),
       { label: "Grado", value: formatNumber(incident.length) },
       {
         label: "Disponibles",
@@ -92,6 +103,7 @@ function describeVertex(vertex: VertexGE, edges: EdgeGE[]): VertexDetail {
         .join(" · "),
       available: edge.available,
       highlighted: false,
+      planningRole: treeEdges.has(edge.id) ? "tree" : undefined,
     })),
   };
 }
@@ -103,19 +115,30 @@ function describeVertex(vertex: VertexGE, edges: EdgeGE[]): VertexDetail {
  * @returns View with nodes colored by position type, paths/bridges and
  *          labels with the foot and motorcycle times.
  */
-export function buildElevatedView(data: ElevatedGraphData): GraphView {
+export function buildElevatedView(data: ElevatedGraphData, plan?: TowerPlan | null): GraphView {
   const byId = new Map(data.vertices.map((vertex) => [vertex.id, vertex]));
+  const selectedTowers = new Set(plan?.selected_towers.map((tower) => tower.vertex_id) ?? []);
+  const treeEdges = new Set(plan?.tree_edge_ids ?? []);
+  const legend = [...LEGEND];
+  if (selectedTowers.size) {
+    legend.push({ kind: "node", tone: "selectedTower", label: "Torre seleccionada" });
+  }
+  if (treeEdges.size) {
+    legend.push({ kind: "link", tone: "tree", label: "Árbol de expansión mínima" });
+  }
 
   return {
     kind: "ge",
     title: "Grafo elevado GE",
-    description: "Posiciones del terreno unidas por caminos y puentes. Tiempos a pie y en moto.",
+    description: "Posiciones GE y conexiones a pie. El trazo verde azulado muestra el árbol mínimo.",
     nodes: data.vertices.map((vertex) => ({
       id: vertex.id,
       x: vertex.x,
       y: vertex.y,
-      tone: POSITION_STYLES[vertex.position_type].tone,
-      tooltip: `${vertex.id} · ${POSITION_STYLES[vertex.position_type].label}`,
+      tone: selectedTowers.has(vertex.id)
+        ? "selectedTower"
+        : POSITION_STYLES[vertex.position_type].tone,
+      tooltip: `${vertex.id} · ${selectedTowers.has(vertex.id) ? "Torre seleccionada" : POSITION_STYLES[vertex.position_type].label}`,
     })),
     links: data.edges.map((edge) => ({
       id: edge.id,
@@ -125,21 +148,25 @@ export function buildElevatedView(data: ElevatedGraphData): GraphView {
       label: [describeTimes(edge), describeResistance(edge)].filter(Boolean).join(" · "),
       available: edge.available,
       highlighted: false,
+      planningRole: treeEdges.has(edge.id) ? "tree" : undefined,
     })),
-    legend: LEGEND,
+    legend,
     edgeRows: data.edges.map((edge) => ({
       id: edge.id,
       endpoints: `${edge.v1} — ${edge.v2}`,
-      typeLabel: connectionLabel(edge),
+      typeLabel: `${connectionLabel(edge)}${treeEdges.has(edge.id) ? " · Árbol MST" : ""}`,
       metrics: [describeTimes(edge), describeResistance(edge)].filter(Boolean).join(" · "),
       statusLabel: describeStatus(edge),
       available: edge.available,
       highlighted: false,
+      planningRole: treeEdges.has(edge.id) ? "tree" : undefined,
     })),
     vertexIds: data.vertices.map((vertex) => vertex.id),
     describeVertex: (vertexId) => {
       const vertex = byId.get(vertexId);
-      return vertex ? describeVertex(vertex, data.edges) : null;
+      return vertex
+        ? describeVertex(vertex, data.edges, selectedTowers, treeEdges)
+        : null;
     },
   };
 }

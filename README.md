@@ -5,11 +5,13 @@
 **Proyecto:** Sistema de defensa para el corredor estratégico “La derrota del
 dictador General P. Tardo”.
 
-Esta aplicación permite simular la defensa de un corredor mediante dos redes
-de movimiento: una red elevada utilizada por las fuerzas humanas y un laberinto
-por el que avanza el convoy enemigo. Utiliza grafos, estructuras propias,
-algoritmos de caminos, planificación defensiva y una interfaz gráfica para
-mostrar el estado de la simulación.
+El proyecto construye la base de una aplicación gráfica para planificar la
+defensa de un corredor estratégico. Representa por separado la red elevada GE,
+utilizada por las fuerzas humanas, y el laberinto GM, recorrido por el convoy.
+Las estructuras de grafos y sus algoritmos son propios; la aplicación permite
+cargar escenarios, consultar recorridos y visualizar el árbol mínimo y la
+cobertura defensiva inicial. La simulación de combate y movimiento se
+desarrollará en fases posteriores.
 
 **Integrantes**
 
@@ -27,29 +29,30 @@ Tailwind CSS.
 
 - [x] Backend ejecutable con FastAPI.
 - [x] Frontend ejecutable con React, TypeScript y Vite.
-- [x] Creación y consulta de vértices.
-- [x] Creación y consulta de aristas dirigidas con peso.
-- [x] Visualización y selección de vértices.
+- [x] Grafos GE y GM no dirigidos, con consultas de vértices, aristas y vecinos.
+- [x] Visualización y selección de vértices en GE y GM.
 - [x] Recorridos BFS y DFS.
 - [x] Entidades base de vértices y aristas GE/GM.
 - [x] Validación centralizada de valores numéricos e identificadores.
 - [x] Carga y validación inicial de escenarios JSON.
 - [x] Cálculo del menor tiempo entre entrada y salida de GM.
+- [x] Árbol de expansión mínima de la componente de GE accesible a pie desde la base.
+- [x] Selección iterativa de torres candidatas y cobertura inicial de corredores GM.
+- [x] Visualización del árbol, torres seleccionadas y corredores vigilados.
+- [x] Reloj lógico base que avanza explícitamente en segundos.
 - [x] Interfaz moderna del centro de operaciones.
 - [x] Cabecera, tarjetas métricas y controles visuales reutilizables.
 - [x] Favicon personalizado de SismoLab AVL.
 
 ### Pendiente
 
-- [ ] Integrar el escenario cargado con las estructuras visuales GE/GM.
-- [ ] Construir el árbol de expansión mínima.
-- [ ] Seleccionar torres por cobertura y costo.
 - [ ] Implementar soldados, convoy y unidades enemigas.
 - [ ] Implementar combate y cálculo de peligro.
-- [ ] Implementar navegación reactiva.
+- [ ] Integrar la cobertura de torres al costo de ruta y a la navegación reactiva del convoy.
 - [ ] Implementar puentes dinámicos y reconstrucción.
 - [ ] Implementar transporte aéreo y terrestre.
-- [ ] Implementar presupuesto, reservas y reloj lógico.
+- [ ] Conectar el reloj lógico con eventos, movimiento y reconstrucción.
+- [ ] Implementar presupuesto, reservas y ocupación de torres.
 - [ ] Implementar condiciones de finalización.
 - [ ] Añadir dos escenarios JSON documentados.
 - [ ] Añadir manual técnico y manual de usuario.
@@ -148,6 +151,9 @@ Proyecto-grafos/
 │   │   ├── graph/
 │   │   │   ├── graph.py        # fachada GraphService
 │   │   │   └── funciones/      # un archivo por función
+│   │   ├── tower_planning/
+│   │   │   ├── tower_planning.py
+│   │   │   └── funciones/      # construcción del plan defensivo
 │   │   └── scenario/
 │   │       ├── scenario.py     # fachada ScenarioService
 │   │       └── funciones/      # un archivo por función
@@ -157,7 +163,8 @@ Proyecto-grafos/
 │   │   │   ├── graph.py        # Graph base (solo delega)
 │   │   │   ├── graphGE.py
 │   │   │   ├── graphGM.py
-│   │   │   └── funciones/      # lógica del grafo: BFS, DFS, Dijkstra, validaciones...
+│   │   │   ├── spanning_tree_result.py
+│   │   │   └── funciones/      # BFS, DFS, Dijkstra, árbol de expansión mínima...
 │   │   ├── heap/               # MinHeap (cola de prioridad propia)
 │   │   ├── queue/
 │   │   ├── stack/
@@ -181,11 +188,14 @@ Proyecto-grafos/
 - `service/`: fachadas de casos de uso; cada servicio tiene su carpeta con
   `funciones/` (un archivo por función) y la fachada solo las llama.
 - `domain/`: entidades de aplicación (escenario, resumen) y sus errores.
+- `domain/logical_clock.py`: tiempo lógico determinista, medido en segundos.
 - `repository/`: guarda el escenario cargado; los servicios lo reciben por constructor.
 - `schemas/`: entradas y respuestas Pydantic, un archivo por cosa. Solo validan
   la forma del JSON; las reglas las aplican las clases del core.
 - `core/`: estructuras de datos propias (vértices, aristas, grafos, cola, pila, heap).
-  Cada grafo delega su lógica en `core/grafo/funciones/`.
+  Cada grafo delega su lógica en `core/grafo/funciones/`; el árbol mínimo usa
+  el `MinHeap` propio y no modifica las aristas del escenario.
+- `service/tower_planning/`: coordina el cálculo de árbol y selección de torres.
 - `utils/`: funciones reutilizables que no son estructuras de datos.
 - `frontend/src/services/`: contiene las llamadas HTTP.
 - `frontend/src/hooks/`: contiene estado y acciones reutilizables.
@@ -197,6 +207,7 @@ Proyecto-grafos/
 | --- | --- | --- |
 | `POST` | `/api/scenarios/load` | Valida, construye y guarda un escenario JSON |
 | `GET` | `/api/scenarios/current` | Resumen del escenario cargado |
+| `GET` | `/api/scenarios/current/tower-plan` | Árbol mínimo GE, torres seleccionadas y cobertura GM |
 | `GET` | `/api/graphs/{ge\|gm}/vertices` | Lista vértices del grafo |
 | `GET` | `/api/graphs/{ge\|gm}/vertices/{vertex_id}` | Consulta un vértice |
 | `GET` | `/api/graphs/{ge\|gm}/vertices/{vertex_id}/neighbors` | Lista vecinos |
@@ -239,7 +250,38 @@ Invariantes validadas actualmente:
 - Los puentes requieren resistencia máxima.
 - Los caminos no pueden contener resistencia.
 - Al menos un medio de transporte debe existir en cada arista GE.
+- Cada candidato a torre debe declarar `watch_radius` positivo; las demás posiciones no deben incluirlo.
 - GM contiene una ruta entre entrada y salida.
+- El árbol mínimo considera únicamente aristas GE disponibles y transitables a pie; vértices sin acceso desde la base quedan fuera.
+
+## Planificación defensiva inicial
+
+El plan se calcula sin delegar algoritmos de grafos en bibliotecas externas:
+
+1. Prim construye el árbol mínimo de la componente alcanzable desde la base,
+   usando el tiempo a pie como peso y el identificador de arista para resolver
+   empates de forma determinista.
+2. Para cada candidato accesible, se consideran cubiertos los corredores GM
+   cuyo punto medio está dentro de su radio euclidiano.
+3. La selección es iterativa, hasta `parameters.tower_limit`. En cada paso se
+   calcula `puntaje = longitud_nueva_cubierta / (1 + tiempo_en_el_árbol / reference_time)`.
+   Se elige el mayor puntaje; los empates se resuelven por menor tiempo de
+   acceso y luego por identificador lexicográfico. La selección termina si
+   ningún candidato añade cobertura.
+4. El plan informa los corredores cubiertos una sola vez y la suma de sus
+   longitudes. Esta cobertura todavía no modifica el costo de navegación del
+   convoy; esa integración corresponde a la fase de simulación.
+
+### Unidades del escenario
+
+- Coordenadas GE y GM, longitudes de corredores y `watch_radius`: metros.
+- Velocidades GM: metros por segundo (`m/s`).
+- Tiempos de aristas GE, `reference_time` y reloj lógico: segundos.
+- `EdgeGM.get_travel_time()` calcula `longitud / velocidad`, en segundos.
+
+Las coordenadas GE siguen siendo positivas por regla del proyecto; las de GM
+pueden ser cualquier valor finito. Ambas redes comparten el mismo plano y las
+mismas unidades espaciales, pero no comparten vértices ni aristas.
 
 ## Convenciones para continuar
 
@@ -284,3 +326,20 @@ Fase 1 - Carga de escenarios
 - Verificado: npm run build
 - Verificado: npm run lint
 ```
+
+### Fase 2 - Árbol mínimo y planificación defensiva
+
+- Añadido: `backend/core/grafo/funciones/minimum_spanning_tree.py` y
+  `backend/core/grafo/spanning_tree_result.py`.
+- Añadido: `backend/service/tower_planning/` y
+  `backend/domain/tower_plan.py`.
+- Añadido: `backend/domain/logical_clock.py`.
+- Añadido: endpoint `GET /api/scenarios/current/tower-plan` y sus schemas.
+- Modificado: `VertexGE`, schema/construcción GE, fixture y
+  `scenarios/ejemplo-minimo.json` para requerir radio positivo en candidatos.
+- Añadido: adaptadores de vista, API, hook y panel para mostrar MST, torres y
+  corredores vigilados en React.
+- Verificado: `python -m unittest discover -s backend\tests -p "test_*.py" -v`
+  (35 pruebas).
+- Verificado: endpoint con servidor Uvicorn en ejecución.
+- Verificado: `cd frontend; npm run build` y `cd frontend; npm run lint`.

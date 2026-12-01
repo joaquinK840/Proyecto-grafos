@@ -10,6 +10,7 @@ import type { GraphKind } from "./graph";
 export type NodeTone =
   | "base"
   | "tower"
+  | "selectedTower"
   | "transit"
   | "heliport"
   | "entry"
@@ -18,6 +19,7 @@ export type NodeTone =
 
 /** Visual category of an edge. */
 export type LinkTone = "path" | "bridge" | "corridor";
+export type PlanningRole = "tree" | "covered";
 
 /** A vertex ready to be drawn at its real coordinates. */
 export interface CanvasNode {
@@ -40,12 +42,17 @@ export interface CanvasLink {
   available: boolean;
   /** True when the edge belongs to the highlighted route. */
   highlighted: boolean;
+  planningRole?: PlanningRole;
 }
 
 /** One entry of the legend. */
 export type LegendItem =
   | { kind: "node"; tone: NodeTone; label: string }
-  | { kind: "link"; tone: LinkTone | "unavailable" | "route"; label: string };
+  | {
+      kind: "link";
+      tone: LinkTone | "unavailable" | "route" | PlanningRole;
+      label: string;
+    };
 
 /** A label/value pair shown in the vertex details. */
 export interface DetailField {
@@ -60,6 +67,7 @@ export interface ConnectionItem {
   summary: string;
   available: boolean;
   highlighted: boolean;
+  planningRole?: PlanningRole;
 }
 
 /** Everything the details panel shows for a vertex. */
@@ -80,6 +88,7 @@ export interface EdgeRow {
   statusLabel: string;
   available: boolean;
   highlighted: boolean;
+  planningRole?: PlanningRole;
 }
 
 /** Complete, graph-agnostic description of a graph view. */

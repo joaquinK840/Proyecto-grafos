@@ -33,7 +33,9 @@ class GraphGETests(unittest.TestCase):
     def setUp(self):
         self.graph = GraphGE()
         self.base = VertexGE("B", 1, 1, PositionType.BASE)
-        self.tower = VertexGE("T", 2, 2, PositionType.TOWER_CANDIDATE)
+        self.tower = VertexGE(
+            "T", 2, 2, PositionType.TOWER_CANDIDATE, watch_radius=2
+        )
         self.graph.add_vertex(self.base)
         self.graph.add_vertex(self.tower)
         self.bridge = EdgeGE("P", self.base, self.tower, ConnectionType.BRIDGE,
