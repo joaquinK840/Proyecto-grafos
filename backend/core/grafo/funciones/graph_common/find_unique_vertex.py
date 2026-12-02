@@ -1,7 +1,7 @@
 from typing import Callable
 
 if __package__.startswith("backend."):
-    from ..graph_errors import GraphValidationError
+    from ...graph_errors import GraphValidationError
 else:
     from core.grafo.graph_errors import GraphValidationError
 

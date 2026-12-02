@@ -1,20 +1,32 @@
+from typing import Callable, Optional
+
 if __package__.startswith("backend."):
     from .graph import Graph
+    from .spanning_tree import SpanningTree
+    from .tower_plan import TowerPlan
     from ..vertice.vertexGE import VertexGE
     from ..arista.edgeGE import EdgeGE
-    from .funciones.find_unique_vertex import find_unique_vertex
+    from .funciones.graph_GE.find_base import find_base
+    from .funciones.graph_GE.minimum_spanning_tree import minimum_spanning_tree
+    from .funciones.graph_GE.select_towers import select_towers
 else:
     from core.grafo.graph import Graph
+    from core.grafo.spanning_tree import SpanningTree
+    from core.grafo.tower_plan import TowerPlan
     from core.vertice.vertexGE import VertexGE
     from core.arista.edgeGE import EdgeGE
-    from core.grafo.funciones.find_unique_vertex import find_unique_vertex
+    from core.grafo.funciones.graph_GE.find_base import find_base
+    from core.grafo.funciones.graph_GE.minimum_spanning_tree import minimum_spanning_tree
+    from core.grafo.funciones.graph_GE.select_towers import select_towers
 
 
 class GraphGE(Graph):
     """Elevated graph GE: terrain positions joined by paths and bridges.
 
-    Only accepts VertexGE / EdgeGE elements and adds the global rule
-    "each scenario has exactly one base".
+    Only accepts VertexGE / EdgeGE elements, adds the global rule "each
+    scenario has exactly one base", builds the minimum spanning tree rooted
+    at the base and plans the towers. Its logic lives in
+    ``funciones/graph_GE``.
     """
 
     VERTEX_TYPE = VertexGE
@@ -27,12 +39,60 @@ class GraphGE(Graph):
         Returns:
             VertexGE: the only vertex whose type is BASE.
         How it works:
-            Delegates to ``funciones.find_unique_vertex`` with
-            ``VertexGE.is_base`` as condition.
+            Delegates to ``funciones.graph_GE.find_base``.
         Raises:
             GraphValidationError: if there is not exactly one base.
         """
-        return find_unique_vertex(self.get_vertices(), VertexGE.is_base, "base")
+        return find_base(self.get_vertices())
+
+    def minimum_spanning_tree(
+        self,
+        weight: Callable[[EdgeGE], Optional[float]] = EdgeGE.get_foot_time,
+    ) -> SpanningTree:
+        """Build the minimum spanning tree T_E rooted at the base.
+
+        Receives:
+            weight: function edge -> number or None. Defaults to the foot
+                time, as the project statement requires; any other weight
+                (for example ``EdgeGE.get_moto_time``) can be passed.
+        Returns:
+            SpanningTree: tree of the base's connected component. The graph
+            keeps all its edges; the tree is only a reference.
+        How it works:
+            Delegates to ``funciones.graph_GE.minimum_spanning_tree`` (Prim)
+            with the base as root.
+        Raises:
+            GraphValidationError: if there is not exactly one base.
+        """
+        return minimum_spanning_tree(self.get_base(), weight)
+
+    def plan_towers(
+        self,
+        corridors,
+        tower_limit: int,
+        reference_time: float,
+        weight: Callable[[EdgeGE], Optional[float]] = EdgeGE.get_foot_time,
+    ) -> TowerPlan:
+        """Choose where to build the towers (point 4).
+
+        Receives:
+            corridors: GM corridors the towers must watch.
+            tower_limit: K, maximum number of towers (> 0).
+            reference_time: D0 (> 0) of the score S(p).
+            weight: weight of the spanning tree; foot time by default, as
+                the project statement requires.
+        Returns:
+            TowerPlan: tree, chosen towers in order and coverage.
+        How it works:
+            Builds the minimum spanning tree T_E rooted at the base and
+            delegates the greedy selection to
+            ``funciones.graph_GE.select_towers``.
+        Raises:
+            GraphValidationError: if there is not exactly one base.
+            TypeError / ValueError: if K or D0 are invalid.
+        """
+        return select_towers(self.minimum_spanning_tree(weight), corridors,
+                             tower_limit, reference_time)
 
     def validate(self) -> None:
         """Check the GE global rules.

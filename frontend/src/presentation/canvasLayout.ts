@@ -4,31 +4,41 @@ export interface ScreenPoint {
   y: number;
 }
 
+/** Mapping from scenario coordinates to SVG pixels. */
+export interface Projection {
+  /** Convert a scenario point to screen pixels. */
+  toScreen: (x: number, y: number) => ScreenPoint;
+  /** Pixels per scenario unit (to draw distances such as radii). */
+  scale: number;
+}
+
 /**
- * Project scenario coordinates onto an SVG area.
+ * Build the projection of scenario coordinates onto an SVG area.
  *
- * Both graphs share the same plane, so the vertices are drawn at their real
+ * Both graphs share the same plane, so vertices are drawn at their real
  * coordinates instead of using a force layout.
  *
- * @param points Points with scenario coordinates, keyed by id.
+ * @param points Points that must fit in the area (usually every node, or
+ *        a wider set so two canvases share the same scale).
  * @param width Width of the drawing area in pixels.
  * @param height Height of the drawing area in pixels.
  * @param padding Free margin left on every side, in pixels.
- * @returns Screen position of every id.
+ * @returns The projection function and its scale.
  *
- * How it works: one scale factor is used for both axes (so distances and
- * angles are preserved), the drawing is centered in the area, and the Y axis
- * is flipped because in the scenario Y grows upwards but in SVG it grows
+ * How it works: one scale factor is used for both axes (distances, angles
+ * and circles are preserved), the drawing is centered, and the Y axis is
+ * flipped because in the scenario Y grows upwards but in SVG it grows
  * downwards. A degenerate range (all points on a line) is treated as 1.
  */
-export function projectToScreen(
-  points: { id: string; x: number; y: number }[],
+export function createProjection(
+  points: { x: number; y: number }[],
   width: number,
   height: number,
   padding: number,
-): Map<string, ScreenPoint> {
-  const result = new Map<string, ScreenPoint>();
-  if (points.length === 0) return result;
+): Projection {
+  if (points.length === 0) {
+    return { toScreen: () => ({ x: width / 2, y: height / 2 }), scale: 1 };
+  }
 
   const xs = points.map((point) => point.x);
   const ys = points.map((point) => point.y);
@@ -43,11 +53,11 @@ export function projectToScreen(
   const offsetX = (width - rangeX * scale) / 2;
   const offsetY = (height - rangeY * scale) / 2;
 
-  for (const point of points) {
-    result.set(point.id, {
-      x: offsetX + (point.x - minX) * scale,
-      y: height - (offsetY + (point.y - minY) * scale),
-    });
-  }
-  return result;
+  return {
+    toScreen: (x, y) => ({
+      x: offsetX + (x - minX) * scale,
+      y: height - (offsetY + (y - minY) * scale),
+    }),
+    scale,
+  };
 }

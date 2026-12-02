@@ -1,22 +1,21 @@
-import { useMemo, useState } from "react";
-import { FileJson, Mountain, Route, Timer } from "lucide-react";
+import { useState } from "react";
+import { FileJson, LoaderCircle, Mountain, Route, Timer } from "lucide-react";
 import { ScenarioLoader } from "../components/forms/ScenarioLoader";
-import { EdgeList } from "../components/graph/EdgeList";
-import { GraphCanvas } from "../components/graph/GraphCanvas";
-import { GraphLegend } from "../components/graph/GraphLegend";
-import { GraphSelector } from "../components/graph/GraphSelector";
 import { TraversalPanel } from "../components/graph/TraversalPanel";
-import { VertexDetails } from "../components/graph/VertexDetails";
+import { ViewSelector } from "../components/graph/ViewSelector";
+import { TowerMethodNote } from "../components/towers/TowerMethodNote";
 import { AppHeader } from "../components/ui/AppHeader";
+import { EmptyState } from "../components/ui/EmptyState";
 import { Notice } from "../components/ui/Notice";
 import { Panel } from "../components/ui/Panel";
 import { StatCard } from "../components/ui/StatCard";
+import { GraphWorkspace } from "../components/workspaces/GraphWorkspace";
+import { TowerPlanWorkspace } from "../components/workspaces/TowerPlanWorkspace";
 import { useScenario } from "../hooks/useScenario";
 import { useScenarioGraphs } from "../hooks/useScenarioGraphs";
-import { buildElevatedView } from "../presentation/elevatedGraphView";
 import { formatSeconds } from "../presentation/formatters";
-import { buildMazeView } from "../presentation/mazeGraphView";
 import type { GraphKind } from "../types/graph";
+import type { DashboardView } from "../types/view";
 
 /** Traversal result together with the graph it belongs to. */
 interface TraversalState {
@@ -25,42 +24,35 @@ interface TraversalState {
 }
 
 /**
- * Main page: loads a scenario and lets the user inspect GE and GM.
+ * Main page: loads a scenario and lets the user inspect GE, GM and the
+ * tower planning.
  *
- * It only composes: data comes from the hooks, the GE/GM specific
- * presentation from the adapters, and drawing from generic components.
- * Local state: which graph is shown, the selected vertex, the last
- * traversal and whether edge labels are visible.
+ * It only composes: data comes from the hooks, drawing and interaction from
+ * the workspaces. Local state: active view, selected vertex (shared by the
+ * GE/GM views) and the last traversal.
  */
 export function GraphDashboard() {
   const scenario = useScenario();
-  const { graphs, isLoading: graphsLoading, error: graphsError } = useScenarioGraphs(
-    scenario.summary,
-  );
-  const [kind, setKind] = useState<GraphKind>("ge");
+  const summary = scenario.summary;
+  const { graphs, isLoading: graphsLoading, error: graphsError } = useScenarioGraphs(summary);
+  const [view, setView] = useState<DashboardView>("ge");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [traversal, setTraversal] = useState<TraversalState | null>(null);
-  const [showLabels, setShowLabels] = useState(true);
 
-  const summary = scenario.summary;
-  const view = useMemo(() => {
-    if (!graphs || !summary) return null;
-    return kind === "ge"
-      ? buildElevatedView(graphs.ge)
-      : buildMazeView(graphs.gm, summary.shortest_maze_route_edges);
-  }, [graphs, kind, summary]);
-
-  const detail = view && selectedId ? view.describeVertex(selectedId) : null;
-  const visitOrder = traversal?.kind === kind ? traversal.visitOrder : null;
   const error = scenario.error ?? graphsError;
+  const isLoading = scenario.isLoading || graphsLoading;
+  const graphKind: GraphKind | null = view === "towers" ? null : view;
+  const visitOrder = graphKind && traversal?.kind === graphKind ? traversal.visitOrder : null;
+  const candidateCount =
+    graphs?.ge.vertices.filter((vertex) => vertex.position_type === "tower_candidate").length ?? 0;
 
   /**
-   * Show another graph and clear the selection of the previous one.
+   * Show another view and clear the selection of the previous one.
    *
-   * @param next Graph to show.
+   * @param next View to show.
    */
-  function changeKind(next: GraphKind) {
-    setKind(next);
+  function changeView(next: DashboardView) {
+    setView(next);
     setSelectedId(null);
   }
 
@@ -78,10 +70,7 @@ export function GraphDashboard() {
   return (
     <main className="app-shell">
       <div className="mx-auto max-w-[1500px] space-y-6 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-        <AppHeader
-          isLoading={scenario.isLoading || graphsLoading}
-          onRefresh={() => void scenario.refresh()}
-        />
+        <AppHeader isLoading={isLoading} onRefresh={() => void scenario.refresh()} />
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <StatCard
@@ -117,63 +106,37 @@ export function GraphDashboard() {
         {error && <Notice tone="error">{error}</Notice>}
 
         <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="space-y-5">
-            <GraphSelector
-              value={kind}
-              onChange={changeKind}
+          <div className="min-w-0 space-y-5">
+            <ViewSelector
+              value={view}
+              onChange={changeView}
               counts={{
                 ge: summary?.ge_vertex_count ?? 0,
                 gm: summary?.gm_vertex_count ?? 0,
+                towers: candidateCount,
               }}
             />
 
-            <Panel
-              title={view?.title ?? (kind === "ge" ? "Grafo elevado GE" : "Laberinto GM")}
-              description={view?.description ?? "Carga un escenario para visualizar los grafos."}
-              action={
-                <label className="flex shrink-0 items-center gap-2 text-xs text-slate-400">
-                  <input
-                    type="checkbox"
-                    checked={showLabels}
-                    onChange={(event) => setShowLabels(event.target.checked)}
-                    className="accent-indigo-500"
-                  />
-                  Etiquetas
-                </label>
-              }
-            >
-              {view ? (
-                <>
-                  <GraphCanvas
-                    nodes={view.nodes}
-                    links={view.links}
-                    selectedId={selectedId}
-                    visitOrder={visitOrder ?? []}
-                    showLabels={showLabels}
-                    onSelect={setSelectedId}
-                  />
-                  <GraphLegend items={view.legend} />
-                </>
-              ) : (
-                <div className="graph-grid flex h-[30rem] flex-col items-center justify-center gap-3 rounded-xl text-center">
-                  <FileJson size={34} className="text-indigo-300" />
-                  <div>
-                    <p className="font-medium text-slate-200">
-                      {scenario.isLoading || graphsLoading ? "Cargando…" : "Todavía no hay escenario"}
-                    </p>
-                    <p className="mt-1 text-sm text-slate-400">
-                      Selecciona un archivo JSON en el panel «Escenario» para construir GE y GM.
-                    </p>
-                  </div>
-                </div>
-              )}
-            </Panel>
-
-            {view && (
-              <div className="grid items-start gap-5 lg:grid-cols-2">
-                <VertexDetails detail={detail} onSelect={setSelectedId} />
-                <EdgeList rows={view.edgeRows} />
-              </div>
+            {!summary || !graphs ? (
+              <Panel title="Sin datos" description="Carga un escenario para visualizar los grafos.">
+                <EmptyState
+                  icon={isLoading ? <LoaderCircle size={34} className="animate-spin" /> : <FileJson size={34} />}
+                  title={isLoading ? "Cargando…" : "Todavía no hay escenario"}
+                  description="Selecciona un archivo JSON en el panel «Escenario» para construir GE y GM."
+                />
+              </Panel>
+            ) : view === "towers" ? (
+              <TowerPlanWorkspace key={summary.name} graphs={graphs} summary={summary} />
+            ) : (
+              <GraphWorkspace
+                key={view}
+                kind={view}
+                graphs={graphs}
+                summary={summary}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                visitOrder={visitOrder ?? []}
+              />
             )}
           </div>
 
@@ -181,18 +144,24 @@ export function GraphDashboard() {
             <Panel title="Escenario" description="Carga la configuración de las redes GE y GM.">
               <ScenarioLoader summary={summary} onLoad={loadScenario} />
             </Panel>
-            <Panel
-              title="Exploración"
-              description={`Recorridos sobre ${kind === "ge" ? "GE" : "GM"} desde una posición inicial.`}
-            >
-              <TraversalPanel
-                key={kind}
-                kind={kind}
-                vertexIds={view?.vertexIds ?? []}
-                visitOrder={visitOrder}
-                onResult={(order) => setTraversal(order ? { kind, visitOrder: order } : null)}
-              />
-            </Panel>
+            {graphKind && graphs ? (
+              <Panel
+                title="Exploración"
+                description={`Recorridos sobre ${graphKind === "ge" ? "GE" : "GM"} desde una posición inicial.`}
+              >
+                <TraversalPanel
+                  key={graphKind}
+                  kind={graphKind}
+                  vertexIds={graphs[graphKind].vertices.map((vertex) => vertex.id)}
+                  visitOrder={visitOrder}
+                  onResult={(order) =>
+                    setTraversal(order ? { kind: graphKind, visitOrder: order } : null)
+                  }
+                />
+              </Panel>
+            ) : (
+              view === "towers" && <TowerMethodNote />
+            )}
           </aside>
         </div>
       </div>

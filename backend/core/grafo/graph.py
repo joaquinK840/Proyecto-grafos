@@ -4,22 +4,22 @@ if __package__.startswith("backend."):
     from ..vertice.vertexMain import VertexMain
     from ..arista.edgeMain import EdgeMain
     from .path_result import PathResult
-    from .funciones.add_vertex import add_vertex
-    from .funciones.add_edge import add_edge
-    from .funciones.get_vertex import get_vertex
-    from .funciones.breadth_first import breadth_first
-    from .funciones.depth_first import depth_first
-    from .funciones.shortest_path import shortest_path
+    from .funciones.graph_common.add_vertex import add_vertex
+    from .funciones.graph_common.add_edge import add_edge
+    from .funciones.graph_common.get_vertex import get_vertex
+    from .funciones.graph_common.breadth_first import breadth_first
+    from .funciones.graph_common.depth_first import depth_first
+    from .funciones.graph_common.shortest_path import shortest_path
 else:
     from core.vertice.vertexMain import VertexMain
     from core.arista.edgeMain import EdgeMain
     from core.grafo.path_result import PathResult
-    from core.grafo.funciones.add_vertex import add_vertex
-    from core.grafo.funciones.add_edge import add_edge
-    from core.grafo.funciones.get_vertex import get_vertex
-    from core.grafo.funciones.breadth_first import breadth_first
-    from core.grafo.funciones.depth_first import depth_first
-    from core.grafo.funciones.shortest_path import shortest_path
+    from core.grafo.funciones.graph_common.add_vertex import add_vertex
+    from core.grafo.funciones.graph_common.add_edge import add_edge
+    from core.grafo.funciones.graph_common.get_vertex import get_vertex
+    from core.grafo.funciones.graph_common.breadth_first import breadth_first
+    from core.grafo.funciones.graph_common.depth_first import depth_first
+    from core.grafo.funciones.graph_common.shortest_path import shortest_path
 
 
 class Graph:
@@ -30,7 +30,8 @@ class Graph:
     vertex keeps its own list of incident edges.
 
     This class only stores the data and delegates every operation to the
-    functions in ``core/grafo/funciones`` (one file per function).
+    functions in ``core/grafo/funciones/graph_common`` (one file per
+    function); GE / GM specific logic lives in ``graph_GE`` / ``graph_GM``.
     Subclasses set ``VERTEX_TYPE`` / ``EDGE_TYPE`` so a graph only accepts
     its own kind of elements, and override ``validate`` to add their rules.
     """

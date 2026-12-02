@@ -32,7 +32,14 @@ def build_graph_ge(data: GraphGEInput) -> GraphGE:
     graph = GraphGE()
     for vertex in data.vertices:
         with as_scenario_error(f"GE vertex {vertex.id}"):
-            graph.add_vertex(VertexGE(vertex.id, vertex.x, vertex.y, vertex.position_type))
+            graph.add_vertex(VertexGE(
+                vertex.id,
+                vertex.x,
+                vertex.y,
+                vertex.position_type,
+                surveillance_radius=vertex.surveillance_radius,
+                height=vertex.height,
+            ))
 
     for edge in data.edges:
         with as_scenario_error(f"GE edge {edge.id}"):

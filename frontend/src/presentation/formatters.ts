@@ -11,6 +11,16 @@ export function formatNumber(value: number): string {
 }
 
 /**
+ * Format a ratio as a percentage.
+ *
+ * @param ratio Value between 0 and 1.
+ * @returns For example `75 %`.
+ */
+export function formatPercent(ratio: number): string {
+  return `${formatNumber(ratio * 100)} %`;
+}
+
+/**
  * Format a duration in seconds, or a dash when it does not apply.
  *
  * @param seconds Duration, or `null` when the transport is not allowed.

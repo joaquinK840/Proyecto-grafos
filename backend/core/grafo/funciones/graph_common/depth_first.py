@@ -1,9 +1,9 @@
 if __package__.startswith("backend."):
-    from ...stack.stack import stack
+    from ....stack.stack import stack
     from .get_available_neighbors import get_available_neighbors
 else:
     from core.stack.stack import stack
-    from core.grafo.funciones.get_available_neighbors import get_available_neighbors
+    from core.grafo.funciones.graph_common.get_available_neighbors import get_available_neighbors
 
 
 def depth_first(start_vertex) -> list:

@@ -7,7 +7,8 @@ VALID_SCENARIO = {
     "ge": {
         "vertices": [
             {"id": "B", "x": 1, "y": 1, "position_type": "base"},
-            {"id": "T1", "x": 2, "y": 2, "position_type": "tower_candidate"},
+            {"id": "T1", "x": 2, "y": 2, "position_type": "tower_candidate",
+             "surveillance_radius": 3},
             {"id": "H1", "x": 3, "y": 1, "position_type": "heliport"},
         ],
         "edges": [

@@ -1,9 +1,9 @@
 if __package__.startswith("backend."):
-    from ..graph_errors import DuplicateEdgeError, VertexNotFoundError
+    from ...graph_errors import DuplicateEdgeError, VertexNotFoundError
     from .get_vertex import get_vertex
 else:
     from core.grafo.graph_errors import DuplicateEdgeError, VertexNotFoundError
-    from core.grafo.funciones.get_vertex import get_vertex
+    from core.grafo.funciones.graph_common.get_vertex import get_vertex
 
 
 def add_edge(vertices: dict, edges: dict, edge, edge_type: type) -> None:

@@ -133,7 +133,8 @@ Proyecto-grafos/
 ├── ProyectoGrafos.pdf
 ├── README.md
 ├── scenarios/
-│   └── ejemplo-minimo.json
+│   ├── ejemplo-minimo.json     # muestra mínima (2 vértices por grafo)
+│   └── ejemplo-completo.json   # escenario real: puentes, helipuertos, ramas en GM, K=4
 ├── backend/
 │   ├── main.py
 │   ├── requirements.txt
@@ -145,6 +146,9 @@ Proyecto-grafos/
 │   ├── repository/             # escenario cargado en memoria
 │   ├── schemas/                # un schema por cosa (vertex_ge, edge_gm, graph_ge, scenario...)
 │   ├── service/
+│   │   ├── elevated_graph/
+│   │   │   ├── elevated_graph.py  # fachada ElevatedGraphService (operaciones solo de GE)
+│   │   │   └── funciones/
 │   │   ├── graph/
 │   │   │   ├── graph.py        # fachada GraphService
 │   │   │   └── funciones/      # un archivo por función
@@ -152,17 +156,23 @@ Proyecto-grafos/
 │   │       ├── scenario.py     # fachada ScenarioService
 │   │       └── funciones/      # un archivo por función
 │   ├── core/
-│   │   ├── arista/             # EdgeMain, EdgeGE, EdgeGM
+│   │   ├── arista/             # EdgeMain, EdgeGE, EdgeGM, ConnectionType, TravelMode
 │   │   ├── grafo/
 │   │   │   ├── graph.py        # Graph base (solo delega)
 │   │   │   ├── graphGE.py
 │   │   │   ├── graphGM.py
-│   │   │   └── funciones/      # lógica del grafo: BFS, DFS, Dijkstra, validaciones...
+│   │   │   ├── path_result.py, spanning_tree.py, tree_edge.py,
+│   │   │   │   selected_tower.py, tower_plan.py  # resultados de algoritmos
+│   │   │   └── funciones/
+│   │   │       ├── graph_common/  # ambos grafos: add_vertex/edge, BFS, DFS, Dijkstra...
+│   │   │       ├── graph_GE/      # find_base, minimum_spanning_tree (Prim),
+│   │   │       │                  # watched_corridors, tower_score, select_towers
+│   │   │       └── graph_GM/      # find_entry, find_exit, fastest_route
 │   │   ├── heap/               # MinHeap (cola de prioridad propia)
 │   │   ├── queue/
 │   │   ├── stack/
 │   │   └── vertice/            # VertexMain, VertexGE, VertexGM
-│   ├── utils/                  # funciones reutilizables (validadores numéricos)
+│   ├── utils/                  # funciones reutilizables (validadores numéricos, geometría)
 │   └── tests/
 └── frontend/
     └── src/
@@ -203,6 +213,8 @@ Proyecto-grafos/
 | `GET` | `/api/graphs/{ge\|gm}/edges` | Lista aristas |
 | `GET` | `/api/graphs/{ge\|gm}/traversals/breadth-first?start={id}` | Ejecuta BFS |
 | `GET` | `/api/graphs/{ge\|gm}/traversals/depth-first?start={id}` | Ejecuta DFS |
+| `GET` | `/api/graphs/ge/spanning-tree?mode={foot\|moto}` | Árbol de expansión mínima T_E desde la base (Prim; `foot` por defecto) |
+| `GET` | `/api/graphs/ge/tower-plan` | Selección iterativa de torres: torres elegidas, corredores vigilados, cobertura total y árbol |
 
 Los grafos se construyen al cargar el escenario (ya no se crean vértices ni
 aristas a mano). El escenario se conserva en memoria y se pierde al reiniciar
@@ -211,13 +223,25 @@ el backend; sin escenario cargado, las consultas de grafos responden 409.
 ## Formato inicial de escenario
 
 El usuario selecciona el archivo desde la interfaz. El JSON no usa rutas fijas
-en el servidor. El ejemplo completo está en
-[scenarios/ejemplo-minimo.json](./scenarios/ejemplo-minimo.json).
+en el servidor. Hay dos ejemplos:
+
+- [scenarios/ejemplo-minimo.json](./scenarios/ejemplo-minimo.json): muestra mínima
+  del formato, con un vértice y una arista de cada tipo esencial.
+- [scenarios/ejemplo-completo.json](./scenarios/ejemplo-completo.json): escenario
+  real con 15 posiciones y 20 conexiones en GE (puentes, uno ya desgastado;
+  caminos solo a pie o solo en moto; dos helipuertos; un candidato aislado fuera
+  del árbol) y 13 intersecciones con 18 corredores en GM (rama inferior rápida,
+  rama superior y atajos). Con K = 4 la selección muestra un empate de S(p)
+  resuelto por menor D_T y deja corredores sin vigilar.
+
+Cada JSON de `scenarios/` se carga en `backend/tests/test_scenario_files.py`,
+así que un escenario roto hace fallar la suite.
 
 Campos principales:
 
 - `name`: nombre del escenario.
-- `ge.vertices`: posiciones humanas.
+- `ge.vertices`: posiciones humanas. Los `tower_candidate` llevan
+  `surveillance_radius` (R_V, obligatorio) y `height` (z, opcional, 0 por defecto).
 - `ge.edges`: caminos o puentes elevados.
 - `gm.vertices`: intersecciones del laberinto.
 - `gm.edges`: corredores del laberinto.
@@ -247,7 +271,8 @@ Invariantes validadas actualmente:
 
 1. Añadir un schema por cosa en `backend/schemas/` (importando los de sus partes).
 2. Poner las reglas de cada entidad en su clase del core, y la lógica de los
-   grafos en `backend/core/grafo/funciones/`.
+   grafos en `backend/core/grafo/funciones/` (`graph_common/` si sirve para ambos,
+   `graph_GE/` o `graph_GM/` si es exclusiva de uno).
 3. Coordinar el caso de uso en `backend/service/<servicio>/funciones/` y
    exponerlo desde la fachada `backend/service/<servicio>/<servicio>.py`.
 4. Exponer rutas pequeñas en `backend/controllers/`.

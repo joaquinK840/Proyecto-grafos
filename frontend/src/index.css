@@ -297,6 +297,21 @@ button:focus-visible {
   --node-stroke: #fb7185;
 }
 
+.node-tower-selected,
+.tone-tower-selected {
+  --node-fill: #701a75;
+  --node-stroke: #f0abfc;
+}
+
+/* The base always stands out with a warm glow. */
+.graph-node.node-base > circle {
+  filter: drop-shadow(0 0 7px rgb(251 191 36 / 55%));
+}
+
+.graph-node.node-tower-selected > circle {
+  filter: drop-shadow(0 0 7px rgb(232 121 249 / 55%));
+}
+
 .tone-badge {
   flex: none;
   border: 1px solid var(--node-stroke);
@@ -327,11 +342,43 @@ button:focus-visible {
   stroke: #64748b;
 }
 
-.graph-link.is-route {
+/* Route of GM or edge of the spanning tree. */
+.graph-link.is-highlight {
   stroke: #34d399;
   stroke-width: 4px;
   stroke-opacity: 1;
   stroke-dasharray: none;
+}
+
+/* Corridor watched by a built tower. */
+.graph-link.is-covered {
+  stroke: #22d3ee;
+  stroke-width: 4px;
+  stroke-opacity: 0.95;
+  stroke-dasharray: none;
+}
+
+/* Corridor nobody watches yet. */
+.graph-link.is-uncovered {
+  stroke: #fb923c;
+  stroke-width: 2.5px;
+  stroke-opacity: 0.7;
+  stroke-dasharray: 7 5;
+}
+
+/* Related to the element the user selected. */
+.graph-link.is-focus {
+  stroke: #e879f9;
+  stroke-width: 5px;
+  stroke-opacity: 1;
+  stroke-dasharray: none;
+  filter: drop-shadow(0 0 4px rgb(232 121 249 / 60%));
+}
+
+/* Context only. */
+.graph-link.is-dimmed {
+  stroke-opacity: 0.28;
+  stroke-width: 1.5px;
 }
 
 .graph-link.is-unavailable {
@@ -390,10 +437,266 @@ button:focus-visible {
   pointer-events: none;
 }
 
+.graph-node.is-dimmed {
+  opacity: 0.42;
+}
+
+.graph-node.size-small .graph-node-label {
+  font-size: 9.5px;
+  font-weight: 600;
+}
+
+.graph-node-sublabel {
+  fill: #94a3b8;
+  font-size: 10px;
+  text-anchor: middle;
+  dominant-baseline: central;
+  paint-order: stroke;
+  stroke: #0b1020;
+  stroke-width: 4px;
+  pointer-events: none;
+}
+
 .graph-node-order circle {
   fill: #6366f1;
   stroke: #0b1020;
   stroke-width: 2px;
+}
+
+.node-tower-selected .graph-node-order circle {
+  fill: #c026d3;
+}
+
+/* ---------- Surveillance radius ---------- */
+
+.surveillance-circle {
+  fill: rgb(232 121 249 / 6%);
+  stroke: rgb(232 121 249 / 45%);
+  stroke-width: 1.5px;
+  stroke-dasharray: 5 5;
+  pointer-events: none;
+  transition:
+    fill 200ms ease,
+    stroke 200ms ease;
+}
+
+.surveillance-circle.is-active {
+  fill: rgb(232 121 249 / 14%);
+  stroke: rgb(240 171 252 / 90%);
+  stroke-dasharray: none;
+}
+
+/* ---------- Toolbar, player and small controls ---------- */
+
+.canvas-caption {
+  margin-bottom: 8px;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.toggle-button {
+  display: inline-flex;
+  min-height: 34px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgb(71 85 105 / 90%);
+  border-radius: 9px;
+  padding: 5px 11px;
+  color: #cbd5e1;
+  font-size: 13px;
+  background: rgb(15 23 42 / 75%);
+  transition: 160ms ease;
+}
+
+.toggle-button:hover,
+.toggle-button.is-active {
+  border-color: rgb(52 211 153 / 70%);
+  color: #fff;
+  background: rgb(6 78 59 / 45%);
+}
+
+.segmented {
+  display: grid;
+  grid-auto-flow: column;
+  gap: 4px;
+  border: 1px solid rgb(51 65 85 / 72%);
+  border-radius: 11px;
+  padding: 4px;
+  background: rgb(2 6 23 / 55%);
+}
+
+.segmented-option {
+  display: inline-flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border-radius: 8px;
+  color: #94a3b8;
+  font-size: 13px;
+  transition: 160ms ease;
+}
+
+.segmented-option.is-active {
+  color: #fff;
+  background: rgb(99 102 241 / 40%);
+}
+
+.step-control {
+  margin-top: 16px;
+  border: 1px solid rgb(112 26 117 / 55%);
+  border-radius: 14px;
+  padding: 14px;
+  background: linear-gradient(135deg, rgb(74 4 78 / 22%), rgb(15 23 42 / 40%));
+}
+
+.icon-button {
+  display: inline-grid;
+  height: 34px;
+  width: 34px;
+  place-items: center;
+  border: 1px solid rgb(71 85 105 / 90%);
+  border-radius: 9px;
+  color: #cbd5e1;
+  background: rgb(15 23 42 / 75%);
+  transition: 160ms ease;
+}
+
+.icon-button:hover {
+  border-color: rgb(232 121 249 / 70%);
+  color: #fff;
+}
+
+.icon-button.is-primary {
+  border-color: rgb(232 121 249 / 60%);
+  color: #fff;
+  background: linear-gradient(135deg, #c026d3, #86198f);
+}
+
+.icon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.step-slider {
+  min-width: 120px;
+  flex: 1;
+  accent-color: #d946ef;
+}
+
+.coverage-bar,
+.distance-bar {
+  display: block;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(51 65 85 / 55%);
+}
+
+.coverage-bar {
+  height: 10px;
+}
+
+.coverage-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #0891b2, #22d3ee);
+  transition: width 400ms ease;
+}
+
+.distance-bar {
+  height: 6px;
+  flex: 1;
+}
+
+.distance-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #059669, #34d399);
+}
+
+.distance-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 10px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  padding: 5px 8px;
+  font-size: 13px;
+  transition: 160ms ease;
+}
+
+.distance-row:hover {
+  background: rgb(30 41 59 / 70%);
+}
+
+.distance-row.is-selected {
+  border-color: rgb(232 121 249 / 60%);
+  background: rgb(74 4 78 / 30%);
+}
+
+.chip {
+  border: 1px solid rgb(71 85 105 / 80%);
+  border-radius: 999px;
+  padding: 2px 10px;
+  color: #cbd5e1;
+  font-size: 12px;
+  background: rgb(30 41 59 / 60%);
+}
+
+.chip.is-new {
+  border-color: rgb(34 211 238 / 60%);
+  color: #a5f3fc;
+  background: rgb(22 78 99 / 45%);
+}
+
+.chip.is-warning {
+  border-color: rgb(251 146 60 / 60%);
+  color: #fed7aa;
+  background: rgb(124 45 18 / 35%);
+}
+
+.tower-row {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid rgb(51 65 85 / 60%);
+  border-radius: 12px;
+  padding: 10px 12px;
+  background: rgb(30 41 59 / 45%);
+  transition: 160ms ease;
+}
+
+.tower-row:hover {
+  border-color: rgb(232 121 249 / 55%);
+}
+
+.tower-row.is-focused {
+  border-color: rgb(240 171 252 / 85%);
+  background: rgb(74 4 78 / 35%);
+}
+
+.tower-row.is-pending {
+  opacity: 0.5;
+}
+
+.tower-order {
+  display: grid;
+  height: 30px;
+  width: 30px;
+  flex: none;
+  place-items: center;
+  border-radius: 999px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 700;
+  background: #a21caf;
 }
 
 .graph-node-order text {

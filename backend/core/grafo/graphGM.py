@@ -3,15 +3,17 @@ if __package__.startswith("backend."):
     from .path_result import PathResult
     from ..vertice.vertexGM import VertexGM
     from ..arista.edgeGM import EdgeGM
-    from .funciones.find_unique_vertex import find_unique_vertex
-    from .funciones.require_path import require_path
+    from .funciones.graph_GM.find_entry import find_entry
+    from .funciones.graph_GM.find_exit import find_exit
+    from .funciones.graph_GM.fastest_route import fastest_route
 else:
     from core.grafo.graph import Graph
     from core.grafo.path_result import PathResult
     from core.vertice.vertexGM import VertexGM
     from core.arista.edgeGM import EdgeGM
-    from core.grafo.funciones.find_unique_vertex import find_unique_vertex
-    from core.grafo.funciones.require_path import require_path
+    from core.grafo.funciones.graph_GM.find_entry import find_entry
+    from core.grafo.funciones.graph_GM.find_exit import find_exit
+    from core.grafo.funciones.graph_GM.fastest_route import fastest_route
 
 
 class GraphGM(Graph):
@@ -19,7 +21,8 @@ class GraphGM(Graph):
 
     Only accepts VertexGM / EdgeGM elements and adds the global rules:
     a single entry, a single exit (different, since a vertex has only one
-    role) and an initial path between them.
+    role) and an initial path between them. Its logic lives in
+    ``funciones/graph_GM``.
     """
 
     VERTEX_TYPE = VertexGM
@@ -31,10 +34,12 @@ class GraphGM(Graph):
         Receives: nothing.
         Returns:
             VertexGM: the only vertex whose role is ENTRY.
+        How it works:
+            Delegates to ``funciones.graph_GM.find_entry``.
         Raises:
             GraphValidationError: if there is not exactly one entry.
         """
-        return find_unique_vertex(self.get_vertices(), VertexGM.is_entry, "entry")
+        return find_entry(self.get_vertices())
 
     def get_exit(self) -> VertexGM:
         """Return the maze exit.
@@ -42,10 +47,12 @@ class GraphGM(Graph):
         Receives: nothing.
         Returns:
             VertexGM: the only vertex whose role is EXIT.
+        How it works:
+            Delegates to ``funciones.graph_GM.find_exit``.
         Raises:
             GraphValidationError: if there is not exactly one exit.
         """
-        return find_unique_vertex(self.get_vertices(), VertexGM.is_exit, "exit")
+        return find_exit(self.get_vertices())
 
     def fastest_route(self) -> PathResult:
         """Return the minimum travel time route from entry to exit.
@@ -54,12 +61,12 @@ class GraphGM(Graph):
         Returns:
             PathResult: route whose cost is the sum of t(e) = l(e) / v(e).
         How it works:
-            Delegates to ``funciones.require_path`` using
-            ``EdgeGM.get_travel_time`` as weight.
+            Delegates to ``funciones.graph_GM.fastest_route`` with the
+            entry and the exit of the maze.
         Raises:
             GraphValidationError: if entry/exit are invalid or unreachable.
         """
-        return require_path(self.get_entry(), self.get_exit(), EdgeGM.get_travel_time)
+        return fastest_route(self.get_entry(), self.get_exit())
 
     def validate(self) -> None:
         """Check the GM global rules.

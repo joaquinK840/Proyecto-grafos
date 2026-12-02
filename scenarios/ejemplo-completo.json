@@ -1,0 +1,99 @@
+{
+  "name": "Corredor estratégico completo",
+  "ge": {
+    "vertices": [
+      { "id": "B", "x": 8, "y": 6, "position_type": "base" },
+      { "id": "P1", "x": 22, "y": 8, "position_type": "transit" },
+      { "id": "P2", "x": 45, "y": 6, "position_type": "transit" },
+      { "id": "P3", "x": 70, "y": 8, "position_type": "transit" },
+      { "id": "P4", "x": 40, "y": 52, "position_type": "transit" },
+      { "id": "H1", "x": 90, "y": 6, "position_type": "heliport" },
+      { "id": "H2", "x": 50, "y": 56, "position_type": "heliport" },
+      { "id": "T1", "x": 14, "y": 26, "position_type": "tower_candidate", "surveillance_radius": 10, "height": 2 },
+      { "id": "T2", "x": 32, "y": 24, "position_type": "tower_candidate", "surveillance_radius": 11, "height": 3 },
+      { "id": "T3", "x": 52, "y": 26, "position_type": "tower_candidate", "surveillance_radius": 10, "height": 2 },
+      { "id": "T4", "x": 74, "y": 24, "position_type": "tower_candidate", "surveillance_radius": 9, "height": 4 },
+      { "id": "T5", "x": 24, "y": 46, "position_type": "tower_candidate", "surveillance_radius": 9, "height": 1 },
+      { "id": "T6", "x": 60, "y": 46, "position_type": "tower_candidate", "surveillance_radius": 12, "height": 3 },
+      { "id": "T7", "x": 86, "y": 44, "position_type": "tower_candidate", "surveillance_radius": 8, "height": 2 },
+      { "id": "X1", "x": 96, "y": 58, "position_type": "tower_candidate", "surveillance_radius": 10 }
+    ],
+    "edges": [
+      { "id": "e01", "v1": "B", "v2": "P1", "connection_type": "path", "foot_time": 6, "moto_time": 3 },
+      { "id": "e02", "v1": "P1", "v2": "P2", "connection_type": "path", "foot_time": 9, "moto_time": 4 },
+      { "id": "e03", "v1": "P2", "v2": "P3", "connection_type": "path", "foot_time": 10, "moto_time": 4 },
+      { "id": "e04", "v1": "P3", "v2": "H1", "connection_type": "path", "foot_time": 8, "moto_time": 3 },
+      { "id": "e05", "v1": "P1", "v2": "T1", "connection_type": "path", "foot_time": 7, "moto_time": 4 },
+      { "id": "e06", "v1": "P1", "v2": "T2", "connection_type": "bridge", "foot_time": 8, "moto_time": 3, "max_resistance": 4 },
+      { "id": "e07", "v1": "P2", "v2": "T3", "connection_type": "path", "foot_time": 7, "moto_time": 3 },
+      { "id": "e08", "v1": "P3", "v2": "T4", "connection_type": "bridge", "foot_time": 6, "moto_time": 2, "max_resistance": 3 },
+      { "id": "e09", "v1": "T1", "v2": "T2", "connection_type": "path", "foot_time": 6 },
+      { "id": "e10", "v1": "T2", "v2": "T3", "connection_type": "path", "foot_time": 8, "moto_time": 4 },
+      { "id": "e11", "v1": "T3", "v2": "T4", "connection_type": "path", "foot_time": 9, "moto_time": 4 },
+      { "id": "e12", "v1": "T1", "v2": "T5", "connection_type": "path", "foot_time": 8, "moto_time": 4 },
+      { "id": "e13", "v1": "T5", "v2": "P4", "connection_type": "path", "foot_time": 7, "moto_time": 3 },
+      { "id": "e14", "v1": "P4", "v2": "H2", "connection_type": "path", "foot_time": 4, "moto_time": 2 },
+      { "id": "e15", "v1": "H2", "v2": "T6", "connection_type": "path", "foot_time": 5, "moto_time": 2 },
+      { "id": "e16", "v1": "T3", "v2": "T6", "connection_type": "bridge", "foot_time": 9, "moto_time": 3, "max_resistance": 2 },
+      { "id": "e17", "v1": "T6", "v2": "T7", "connection_type": "path", "foot_time": 10, "moto_time": 5 },
+      { "id": "e18", "v1": "T4", "v2": "T7", "connection_type": "path", "moto_time": 4 },
+      { "id": "e19", "v1": "B", "v2": "T1", "connection_type": "path", "foot_time": 12, "moto_time": 5 },
+      { "id": "e20", "v1": "H1", "v2": "T7", "connection_type": "bridge", "foot_time": 11, "moto_time": 4, "max_resistance": 3, "current_resistance": 2 }
+    ]
+  },
+  "gm": {
+    "vertices": [
+      { "id": "IN", "x": 4, "y": 34, "role": "entry" },
+      { "id": "M1", "x": 18, "y": 36 },
+      { "id": "M2", "x": 30, "y": 34 },
+      { "id": "M3", "x": 42, "y": 36 },
+      { "id": "M4", "x": 56, "y": 34 },
+      { "id": "M5", "x": 68, "y": 36 },
+      { "id": "M6", "x": 82, "y": 34 },
+      { "id": "OUT", "x": 98, "y": 34, "role": "exit" },
+      { "id": "M7", "x": 24, "y": 16 },
+      { "id": "M8", "x": 44, "y": 14 },
+      { "id": "M9", "x": 64, "y": 16 },
+      { "id": "M10", "x": 84, "y": 18 },
+      { "id": "M11", "x": 30, "y": 44 }
+    ],
+    "edges": [
+      { "id": "c01", "v1": "IN", "v2": "M1", "length": 14, "speed": 2 },
+      { "id": "c02", "v1": "M1", "v2": "M2", "length": 12, "speed": 3 },
+      { "id": "c03", "v1": "M2", "v2": "M3", "length": 12, "speed": 3 },
+      { "id": "c04", "v1": "M3", "v2": "M4", "length": 14, "speed": 2 },
+      { "id": "c05", "v1": "M4", "v2": "M5", "length": 12, "speed": 3 },
+      { "id": "c06", "v1": "M5", "v2": "M6", "length": 14, "speed": 2 },
+      { "id": "c07", "v1": "M6", "v2": "OUT", "length": 16, "speed": 2 },
+      { "id": "c08", "v1": "IN", "v2": "M7", "length": 22, "speed": 4 },
+      { "id": "c09", "v1": "M7", "v2": "M8", "length": 20, "speed": 5 },
+      { "id": "c10", "v1": "M8", "v2": "M9", "length": 20, "speed": 5 },
+      { "id": "c11", "v1": "M9", "v2": "M10", "length": 20, "speed": 5 },
+      { "id": "c12", "v1": "M10", "v2": "OUT", "length": 20, "speed": 4 },
+      { "id": "c13", "v1": "M2", "v2": "M7", "length": 18, "speed": 3 },
+      { "id": "c14", "v1": "M4", "v2": "M9", "length": 18, "speed": 3 },
+      { "id": "c15", "v1": "M1", "v2": "M11", "length": 10, "speed": 2 },
+      { "id": "c16", "v1": "M11", "v2": "M3", "length": 10, "speed": 2 },
+      { "id": "c17", "v1": "M6", "v2": "M10", "length": 16, "speed": 4 },
+      { "id": "c18", "v1": "M8", "v2": "M3", "length": 22, "speed": 3 }
+    ]
+  },
+  "base_id": "B",
+  "entry_id": "IN",
+  "exit_id": "OUT",
+  "parameters": {
+    "tower_limit": 4,
+    "reference_time": 15,
+    "danger_alpha": 0.5,
+    "height_beta": 0.1,
+    "bridge_rebuild_time": 20,
+    "bridge_rebuild_people": 2,
+    "initial_budget": 1500,
+    "time_limit": 300
+  },
+  "convoy": {
+    "tank": 2,
+    "truck": 3,
+    "robot": 6
+  }
+}

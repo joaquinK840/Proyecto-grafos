@@ -71,6 +71,26 @@ def validate_positive(value, field_name: str) -> float:
     return number
 
 
+def validate_non_negative(value, field_name: str) -> float:
+    """Validate that a value is a finite number greater than or equal to zero.
+
+    Receives:
+        value: candidate number.
+        field_name: name of the field, used in the error message.
+    Returns:
+        float: the value converted to float.
+    How it works:
+        Reuses ``validate_finite`` and then checks ``value >= 0``.
+    Raises:
+        TypeError: if the value is not numeric.
+        ValueError: if the value is not finite or is < 0.
+    """
+    number = validate_finite(value, field_name)
+    if number < 0:
+        raise ValueError(f"{field_name} cannot be negative")
+    return number
+
+
 def validate_positive_int(value, field_name: str) -> int:
     """Validate that a value is a strictly positive integer.
 

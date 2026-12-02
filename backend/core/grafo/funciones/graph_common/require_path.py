@@ -1,13 +1,13 @@
 from typing import Callable
 
 if __package__.startswith("backend."):
-    from ..graph_errors import GraphValidationError
-    from ..path_result import PathResult
+    from ...graph_errors import GraphValidationError
+    from ...path_result import PathResult
     from .shortest_path import shortest_path
 else:
     from core.grafo.graph_errors import GraphValidationError
     from core.grafo.path_result import PathResult
-    from core.grafo.funciones.shortest_path import shortest_path
+    from core.grafo.funciones.graph_common.shortest_path import shortest_path
 
 
 def require_path(origin, destination, weight: Callable) -> PathResult:

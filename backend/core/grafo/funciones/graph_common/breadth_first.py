@@ -1,9 +1,9 @@
 if __package__.startswith("backend."):
-    from ...queue.queue import queue
+    from ....queue.queue import queue
     from .get_available_neighbors import get_available_neighbors
 else:
     from core.queue.queue import queue
-    from core.grafo.funciones.get_available_neighbors import get_available_neighbors
+    from core.grafo.funciones.graph_common.get_available_neighbors import get_available_neighbors
 
 
 def breadth_first(start_vertex) -> list:

@@ -1,5 +1,5 @@
 if __package__.startswith("backend."):
-    from ..graph_errors import VertexNotFoundError
+    from ...graph_errors import VertexNotFoundError
 else:
     from core.grafo.graph_errors import VertexNotFoundError
 

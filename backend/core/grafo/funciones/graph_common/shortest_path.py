@@ -1,13 +1,13 @@
 from typing import Callable, Optional
 
 if __package__.startswith("backend."):
-    from ...heap.min_heap import MinHeap
-    from ..path_result import PathResult
+    from ....heap.min_heap import MinHeap
+    from ...path_result import PathResult
     from .get_available_neighbors import get_available_neighbors
 else:
     from core.heap.min_heap import MinHeap
     from core.grafo.path_result import PathResult
-    from core.grafo.funciones.get_available_neighbors import get_available_neighbors
+    from core.grafo.funciones.graph_common.get_available_neighbors import get_available_neighbors
 
 
 def shortest_path(origin, destination, weight: Callable) -> Optional[PathResult]:

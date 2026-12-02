@@ -4,7 +4,7 @@ import { incidentEdges, oppositeEnd } from "./edgeHelpers";
 import { formatCoordinates, formatNumber, formatSeconds } from "./formatters";
 
 /** Spanish label and color category of every GM role. */
-const ROLE_STYLES: Record<MazeVertexRole, { label: string; tone: NodeTone }> = {
+export const ROLE_STYLES: Record<MazeVertexRole, { label: string; tone: NodeTone }> = {
   entry: { label: "Entrada", tone: "entry" },
   exit: { label: "Salida", tone: "exit" },
   normal: { label: "Intersección", tone: "intersection" },
@@ -15,8 +15,8 @@ const LEGEND: LegendItem[] = [
     ({ label, tone }): LegendItem => ({ kind: "node", tone, label }),
   ),
   { kind: "link", tone: "corridor", label: "Corredor" },
-  { kind: "link", tone: "route", label: "Ruta más rápida" },
-  { kind: "link", tone: "unavailable", label: "No disponible" },
+  { kind: "link", tone: "corridor", emphasis: "highlight", label: "Ruta más rápida" },
+  { kind: "link", tone: "corridor", available: false, label: "No disponible" },
 ];
 
 /**
@@ -82,7 +82,9 @@ export function buildMazeView(data: MazeGraphData, routeEdgeIds: string[]): Grap
       x: vertex.x,
       y: vertex.y,
       tone: ROLE_STYLES[vertex.role].tone,
+      label: vertex.id,
       tooltip: `${vertex.id} · ${ROLE_STYLES[vertex.role].label}`,
+      size: vertex.role === "normal" ? "normal" : "large",
     })),
     links: data.edges.map((edge) => ({
       id: edge.id,
@@ -91,8 +93,9 @@ export function buildMazeView(data: MazeGraphData, routeEdgeIds: string[]): Grap
       tone: "corridor",
       label: `t ${formatSeconds(edge.travel_time)}`,
       available: edge.available,
-      highlighted: route.has(edge.id),
+      emphasis: route.has(edge.id) ? "highlight" : "none",
     })),
+    circles: [],
     legend: LEGEND,
     edgeRows: data.edges.map((edge) => ({
       id: edge.id,

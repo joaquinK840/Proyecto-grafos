@@ -1,5 +1,5 @@
 if __package__.startswith("backend."):
-    from ..graph_errors import DuplicateVertexError
+    from ...graph_errors import DuplicateVertexError
 else:
     from core.grafo.graph_errors import DuplicateVertexError
 

@@ -1,93 +1,120 @@
 import { useMemo, useRef, type KeyboardEvent } from "react";
 import { useElementSize } from "../../hooks/useElementSize";
-import { projectToScreen } from "../../presentation/canvasLayout";
-import type { CanvasLink, CanvasNode } from "../../types/graphView";
+import { linkClassName, nodeClassName } from "../../presentation/canvasClasses";
+import { createProjection } from "../../presentation/canvasLayout";
+import type { CanvasCircle, CanvasLink, CanvasNode, NodeSize } from "../../types/graphView";
 
-const NODE_RADIUS = 15;
 const PADDING = 56;
+const NODE_RADIUS: Record<NodeSize, number> = { small: 7, normal: 14, large: 19 };
 
 interface GraphCanvasProps {
   nodes: CanvasNode[];
   links: CanvasLink[];
+  circles?: CanvasCircle[];
   selectedId: string | null;
-  /** Ids in traversal order; each node shows its position as a badge. */
-  visitOrder: string[];
   showLabels: boolean;
-  onSelect: (vertexId: string) => void;
+  onSelect: (nodeId: string) => void;
+  /**
+   * Points that define the drawing scale. Two canvases that receive the
+   * same extent place every shared vertex at the same spot. Defaults to the
+   * nodes of this canvas.
+   */
+  extent?: { x: number; y: number }[];
+  /** Tailwind height class of the drawing area. */
+  heightClass?: string;
 }
 
 /**
- * Draw an undirected graph at the real coordinates of its vertices.
+ * Draw an undirected graph scene at the real coordinates of its vertices.
  *
- * It is graph-agnostic: colors come from the `tone` of nodes and links
- * (CSS classes), so the same component draws GE and GM.
+ * It is scene-agnostic: colors and states come from the `tone`, `emphasis`,
+ * `size` and `dimmed` fields of the scene (CSS classes), so the same
+ * component draws GE, GM, the spanning tree and the tower planning.
  *
- * @param props.nodes Vertices to draw.
- * @param props.links Edges to draw (unavailable ones are dashed in red,
- *        highlighted ones are drawn thicker in green).
- * @param props.selectedId Vertex to highlight as selected.
- * @param props.visitOrder Traversal result to show as numbered badges.
+ * @param props.nodes Vertices (with optional sublabel and badge).
+ * @param props.links Edges (with tone and emphasis).
+ * @param props.circles Circles in scenario units (surveillance radii).
+ * @param props.selectedId Node drawn as selected.
  * @param props.showLabels Whether to draw the edge labels.
- * @param props.onSelect Called with the id of a clicked / activated vertex.
+ * @param props.onSelect Called with the id of a clicked / activated node.
+ * @param props.extent Points that fix the scale (see above).
+ * @param props.heightClass Height of the drawing area.
  */
 export function GraphCanvas({
   nodes,
   links,
+  circles = [],
   selectedId,
-  visitOrder,
   showLabels,
   onSelect,
+  extent,
+  heightClass = "h-[30rem]",
 }: GraphCanvasProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const { width, height } = useElementSize(containerRef);
 
-  const positions = useMemo(
-    () => projectToScreen(nodes, width, height, PADDING),
-    [nodes, width, height],
+  const projection = useMemo(
+    () => createProjection(extent ?? nodes, width, height, PADDING),
+    [extent, nodes, width, height],
   );
-  const orderById = useMemo(
-    () => new Map(visitOrder.map((id, index) => [id, index + 1])),
-    [visitOrder],
+  const positions = useMemo(
+    () => new Map(nodes.map((node) => [node.id, projection.toScreen(node.x, node.y)])),
+    [nodes, projection],
   );
 
   /**
-   * Activate a vertex with Enter or Space (keyboard accessibility).
+   * Activate a node with Enter or Space (keyboard accessibility).
    *
    * @param event Keyboard event on the node.
-   * @param vertexId Node that received the event.
+   * @param nodeId Node that received the event.
    */
-  function handleKeyDown(event: KeyboardEvent<SVGGElement>, vertexId: string) {
+  function handleKeyDown(event: KeyboardEvent<SVGGElement>, nodeId: string) {
     if (event.key !== "Enter" && event.key !== " ") return;
     event.preventDefault();
-    onSelect(vertexId);
+    onSelect(nodeId);
   }
 
   return (
-    <div ref={containerRef} className="graph-grid h-[30rem] w-full overflow-hidden rounded-xl">
+    <div ref={containerRef} className={`graph-grid ${heightClass} w-full overflow-hidden rounded-xl`}>
       {width > 0 && height > 0 && (
         <svg
           viewBox={`0 0 ${width} ${height}`}
           className="h-full w-full"
           role="group"
-          aria-label="Grafo no dirigido dibujado en sus coordenadas. Selecciona un vértice para ver sus detalles."
+          aria-label="Grafo dibujado en sus coordenadas. Selecciona un vértice para ver sus detalles."
         >
+          <g>
+            {circles.map((circle) => {
+              const center = projection.toScreen(circle.x, circle.y);
+              return (
+                <circle
+                  key={`circle-${circle.id}`}
+                  className={`surveillance-circle ${circle.active ? "is-active" : ""}`}
+                  cx={center.x}
+                  cy={center.y}
+                  r={circle.radius * projection.scale}
+                />
+              );
+            })}
+          </g>
+
           <g>
             {links.map((link) => {
               const from = positions.get(link.source);
               const to = positions.get(link.target);
               if (!from || !to) return null;
-              const classes = [
-                "graph-link",
-                `link-${link.tone}`,
-                link.available ? "" : "is-unavailable",
-                link.highlighted ? "is-route" : "",
-              ].join(" ");
               return (
                 <g key={link.id}>
-                  <line className={classes} x1={from.x} y1={from.y} x2={to.x} y2={to.y}>
-                    <title>{`${link.id}: ${link.label}`}</title>
+                  <line
+                    className={linkClassName(link.tone, link.emphasis, link.available)}
+                    x1={from.x}
+                    y1={from.y}
+                    x2={to.x}
+                    y2={to.y}
+                  >
+                    <title>{link.label ? `${link.id}: ${link.label}` : link.id}</title>
                   </line>
-                  {showLabels && (
+                  {showLabels && link.label && link.emphasis !== "dimmed" && (
                     <text
                       className="graph-link-label"
                       x={(from.x + to.x) / 2}
@@ -106,34 +133,34 @@ export function GraphCanvas({
             {nodes.map((node) => {
               const point = positions.get(node.id);
               if (!point) return null;
-              const order = orderById.get(node.id);
-              const classes = [
-                "graph-node",
-                `node-${node.tone}`,
-                node.id === selectedId ? "is-selected" : "",
-                order ? "is-visited" : "",
-              ].join(" ");
+              const radius = NODE_RADIUS[node.size ?? "normal"];
+              const isSelected = node.id === selectedId;
               return (
                 <g
                   key={node.id}
-                  className={classes}
+                  className={`${nodeClassName(node.tone, { selected: isSelected, dimmed: node.dimmed })} size-${node.size ?? "normal"}`}
                   transform={`translate(${point.x},${point.y})`}
                   role="button"
                   tabIndex={0}
-                  aria-label={`Seleccionar vértice ${node.tooltip}`}
-                  aria-pressed={node.id === selectedId}
+                  aria-label={`Seleccionar ${node.tooltip}`}
+                  aria-pressed={isSelected}
                   onClick={() => onSelect(node.id)}
                   onKeyDown={(event) => handleKeyDown(event, node.id)}
                 >
                   <title>{node.tooltip}</title>
-                  <circle r={NODE_RADIUS} />
-                  <text className="graph-node-label" y={NODE_RADIUS + 14}>
-                    {node.id}
+                  <circle r={radius} />
+                  <text className="graph-node-label" y={radius + 12}>
+                    {node.label}
                   </text>
-                  {order && (
-                    <g className="graph-node-order" transform={`translate(${NODE_RADIUS},${-NODE_RADIUS})`}>
+                  {node.sublabel && (
+                    <text className="graph-node-sublabel" y={radius + 25}>
+                      {node.sublabel}
+                    </text>
+                  )}
+                  {node.badge !== undefined && (
+                    <g className="graph-node-order" transform={`translate(${radius},${-radius})`}>
                       <circle r={9} />
-                      <text>{order}</text>
+                      <text>{node.badge}</text>
                     </g>
                   )}
                 </g>

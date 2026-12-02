@@ -21,6 +21,10 @@ export interface VertexGE {
   x: number;
   y: number;
   position_type: PositionType;
+  /** R_V, only for tower candidates. */
+  surveillance_radius: number | null;
+  /** Tower height z, only for tower candidates. */
+  height: number | null;
   neighbors: string[];
 }
 

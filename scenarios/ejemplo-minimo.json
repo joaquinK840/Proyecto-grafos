@@ -12,7 +12,9 @@
         "id": "T1",
         "x": 2,
         "y": 2,
-        "position_type": "tower_candidate"
+        "position_type": "tower_candidate",
+        "surveillance_radius": 6,
+        "height": 1
       }
     ],
     "edges": [

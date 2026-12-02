@@ -60,7 +60,18 @@ class ScenarioServiceTests(unittest.TestCase):
     def test_reject_two_bases(self):
         data = scenario_copy()
         data["ge"]["vertices"][1]["position_type"] = "base"
+        del data["ge"]["vertices"][1]["surveillance_radius"]  # bases carry no tower data
         self._assert_rejected(data, "exactly one base")
+
+    def test_reject_candidate_without_radius(self):
+        data = scenario_copy()
+        del data["ge"]["vertices"][1]["surveillance_radius"]
+        self._assert_rejected(data, "GE vertex T1: a tower candidate requires surveillance_radius")
+
+    def test_reject_tower_data_on_non_candidate(self):
+        data = scenario_copy()
+        data["ge"]["vertices"][2]["surveillance_radius"] = 4  # H1 is a heliport
+        self._assert_rejected(data, "GE vertex H1")
 
     def test_reject_edge_to_unknown_vertex(self):
         data = scenario_copy()
