@@ -1,13 +1,13 @@
 from pydantic import BaseModel
 
 if __package__.startswith("backend."):
-    from ..core.arista.travel_mode import TravelMode
-    from ..core.grafo.tower_plan import TowerPlan
+    from ..core.arista.GE.travel_mode import TravelMode
+    from ..core.torre.planificacion.tower_plan import TowerPlan
     from .selected_tower_schema import SelectedTowerResponse
     from .spanning_tree_schema import SpanningTreeResponse
 else:
-    from core.arista.travel_mode import TravelMode
-    from core.grafo.tower_plan import TowerPlan
+    from core.arista.GE.travel_mode import TravelMode
+    from core.torre.planificacion.tower_plan import TowerPlan
     from schemas.selected_tower_schema import SelectedTowerResponse
     from schemas.spanning_tree_schema import SpanningTreeResponse
 

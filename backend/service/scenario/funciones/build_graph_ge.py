@@ -1,13 +1,13 @@
 if __package__.startswith("backend."):
-    from ....core.grafo.graphGE import GraphGE
-    from ....core.vertice.vertexGE import VertexGE
-    from ....core.arista.edgeGE import EdgeGE
+    from ....core.grafo.GE.graphGE import GraphGE
+    from ....core.vertice.GE.vertexGE import VertexGE
+    from ....core.arista.GE.edgeGE import EdgeGE
     from ....schemas.graph_ge_schema import GraphGEInput
     from .as_scenario_error import as_scenario_error
 else:
-    from core.grafo.graphGE import GraphGE
-    from core.vertice.vertexGE import VertexGE
-    from core.arista.edgeGE import EdgeGE
+    from core.grafo.GE.graphGE import GraphGE
+    from core.vertice.GE.vertexGE import VertexGE
+    from core.arista.GE.edgeGE import EdgeGE
     from schemas.graph_ge_schema import GraphGEInput
     from service.scenario.funciones.as_scenario_error import as_scenario_error
 

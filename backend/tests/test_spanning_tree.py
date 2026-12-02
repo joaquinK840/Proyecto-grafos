@@ -1,12 +1,12 @@
 import unittest
 
-from backend.core.arista.connection_type import ConnectionType
-from backend.core.arista.edgeGE import EdgeGE
-from backend.core.arista.travel_mode import TravelMode
-from backend.core.grafo.graphGE import GraphGE
-from backend.core.grafo.graph_errors import GraphValidationError, VertexNotFoundError
-from backend.core.vertice.position_type import PositionType
-from backend.core.vertice.vertexGE import VertexGE
+from backend.core.arista.GE.connection_type import ConnectionType
+from backend.core.arista.GE.edgeGE import EdgeGE
+from backend.core.arista.GE.travel_mode import TravelMode
+from backend.core.grafo.GE.graphGE import GraphGE
+from backend.core.grafo.grafoCommon.graph_errors import GraphValidationError, VertexNotFoundError
+from backend.core.vertice.GE.position_type import PositionType
+from backend.core.vertice.GE.vertexGE import VertexGE
 from backend.repository.scenario_repository import ScenarioRepository
 from backend.schemas.scenario_schema import ScenarioPayload
 from backend.service.elevated_graph.elevated_graph import ElevatedGraphService

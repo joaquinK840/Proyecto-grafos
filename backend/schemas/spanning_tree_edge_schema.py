@@ -1,9 +1,9 @@
 from pydantic import BaseModel
 
 if __package__.startswith("backend."):
-    from ..core.grafo.tree_edge import TreeEdge
+    from ..core.grafo.MST.tree_edge import TreeEdge
 else:
-    from core.grafo.tree_edge import TreeEdge
+    from core.grafo.MST.tree_edge import TreeEdge
 
 
 class SpanningTreeEdgeResponse(BaseModel):

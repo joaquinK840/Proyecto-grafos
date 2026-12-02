@@ -10,6 +10,7 @@ import { Notice } from "../components/ui/Notice";
 import { Panel } from "../components/ui/Panel";
 import { StatCard } from "../components/ui/StatCard";
 import { GraphWorkspace } from "../components/workspaces/GraphWorkspace";
+import { SimulationWorkspace } from "../components/workspaces/SimulationWorkspace";
 import { TowerPlanWorkspace } from "../components/workspaces/TowerPlanWorkspace";
 import { useScenario } from "../hooks/useScenario";
 import { useScenarioGraphs } from "../hooks/useScenarioGraphs";
@@ -24,8 +25,8 @@ interface TraversalState {
 }
 
 /**
- * Main page: loads a scenario and lets the user inspect GE, GM and the
- * tower planning.
+ * Main page: loads a scenario and lets the user inspect GE, GM, the tower
+ * planning and simulate the confrontation.
  *
  * It only composes: data comes from the hooks, drawing and interaction from
  * the workspaces. Local state: active view, selected vertex (shared by the
@@ -41,7 +42,7 @@ export function GraphDashboard() {
 
   const error = scenario.error ?? graphsError;
   const isLoading = scenario.isLoading || graphsLoading;
-  const graphKind: GraphKind | null = view === "towers" ? null : view;
+  const graphKind: GraphKind | null = view === "ge" || view === "gm" ? view : null;
   const visitOrder = graphKind && traversal?.kind === graphKind ? traversal.visitOrder : null;
   const candidateCount =
     graphs?.ge.vertices.filter((vertex) => vertex.position_type === "tower_candidate").length ?? 0;
@@ -127,17 +128,19 @@ export function GraphDashboard() {
               </Panel>
             ) : view === "towers" ? (
               <TowerPlanWorkspace key={summary.name} graphs={graphs} summary={summary} />
-            ) : (
+            ) : view === "simulation" ? (
+              <SimulationWorkspace graphs={graphs} summary={summary} />
+            ) : graphKind ? (
               <GraphWorkspace
-                key={view}
-                kind={view}
+                key={graphKind}
+                kind={graphKind}
                 graphs={graphs}
                 summary={summary}
                 selectedId={selectedId}
                 onSelect={setSelectedId}
                 visitOrder={visitOrder ?? []}
               />
-            )}
+            ) : null}
           </div>
 
           <aside className="space-y-4">

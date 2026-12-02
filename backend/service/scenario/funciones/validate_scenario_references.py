@@ -1,11 +1,11 @@
 if __package__.startswith("backend."):
-    from ....core.grafo.graphGE import GraphGE
-    from ....core.grafo.graphGM import GraphGM
+    from ....core.grafo.GE.graphGE import GraphGE
+    from ....core.grafo.GM.graphGM import GraphGM
     from ....domain.scenario_errors import ScenarioValidationError
     from ....schemas.scenario_schema import ScenarioPayload
 else:
-    from core.grafo.graphGE import GraphGE
-    from core.grafo.graphGM import GraphGM
+    from core.grafo.GE.graphGE import GraphGE
+    from core.grafo.GM.graphGM import GraphGM
     from domain.scenario_errors import ScenarioValidationError
     from schemas.scenario_schema import ScenarioPayload
 

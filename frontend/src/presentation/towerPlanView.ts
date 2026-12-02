@@ -37,6 +37,16 @@ export function towerNodeKey(vertexId: string): string {
 }
 
 /**
+ * Canvas key of a GM vertex or corridor when both graphs share a scene.
+ *
+ * @param id GM vertex or corridor identifier.
+ * @returns For example `gm:IN`.
+ */
+export function mazeNodeKey(id: string): string {
+  return `${GM_PREFIX}${id}`;
+}
+
+/**
  * Recover the GE vertex id from a canvas key.
  *
  * @param nodeKey Key received from the canvas.
@@ -131,7 +141,7 @@ export function buildTowerScene(
   });
 
   const gmNodes: CanvasNode[] = gm.vertices.map((vertex) => ({
-    id: `${GM_PREFIX}${vertex.id}`,
+    id: mazeNodeKey(vertex.id),
     x: vertex.x,
     y: vertex.y,
     tone: ROLE_STYLES[vertex.role].tone,
@@ -175,9 +185,9 @@ export function buildTowerScene(
           }))
         : []),
       ...gm.edges.map((edge) => ({
-        id: `${GM_PREFIX}${edge.id}`,
-        source: `${GM_PREFIX}${edge.v1}`,
-        target: `${GM_PREFIX}${edge.v2}`,
+        id: mazeNodeKey(edge.id),
+        source: mazeNodeKey(edge.v1),
+        target: mazeNodeKey(edge.v2),
         tone: "corridor" as const,
         label: `${edge.id} · l ${formatNumber(edge.length)}`,
         available: edge.available,

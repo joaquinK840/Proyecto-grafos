@@ -1,19 +1,19 @@
 import unittest
 
-from backend.core.arista.connection_type import ConnectionType
-from backend.core.arista.edgeGE import EdgeGE
-from backend.core.arista.edgeGM import EdgeGM
-from backend.core.grafo.graphGE import GraphGE
-from backend.core.grafo.graphGM import GraphGM
-from backend.core.grafo.graph_errors import (
+from backend.core.arista.GE.connection_type import ConnectionType
+from backend.core.arista.GE.edgeGE import EdgeGE
+from backend.core.arista.GM.edgeGM import EdgeGM
+from backend.core.grafo.GE.graphGE import GraphGE
+from backend.core.grafo.GM.graphGM import GraphGM
+from backend.core.grafo.grafoCommon.graph_errors import (
     DuplicateVertexError,
     GraphValidationError,
 )
-from backend.core.heap.min_heap import MinHeap
-from backend.core.vertice.maze_vertex_role import MazeVertexRole
-from backend.core.vertice.position_type import PositionType
-from backend.core.vertice.vertexGE import VertexGE
-from backend.core.vertice.vertexGM import VertexGM
+from backend.core.estructurasAux.heap.min_heap import MinHeap
+from backend.core.vertice.GM.maze_vertex_role import MazeVertexRole
+from backend.core.vertice.GE.position_type import PositionType
+from backend.core.vertice.GE.vertexGE import VertexGE
+from backend.core.vertice.GM.vertexGM import VertexGM
 
 
 class MinHeapTests(unittest.TestCase):

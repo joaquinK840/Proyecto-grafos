@@ -1,6 +1,6 @@
 import unittest
 
-from backend.core.grafo.graph_errors import VertexNotFoundError
+from backend.core.grafo.grafoCommon.graph_errors import VertexNotFoundError
 from backend.domain.graph_kind import GraphKind
 from backend.domain.scenario_errors import ScenarioNotLoadedError
 from backend.repository.scenario_repository import ScenarioRepository

@@ -1,8 +1,8 @@
 if __package__.startswith("backend."):
-    from ....core.grafo.tower_plan import TowerPlan
+    from ....core.torre.planificacion.tower_plan import TowerPlan
     from ....domain.scenario import Scenario
 else:
-    from core.grafo.tower_plan import TowerPlan
+    from core.torre.planificacion.tower_plan import TowerPlan
     from domain.scenario import Scenario
 
 

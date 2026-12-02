@@ -3,9 +3,9 @@ from typing import Optional
 from pydantic import BaseModel
 
 if __package__.startswith("backend."):
-    from ..core.grafo.selected_tower import SelectedTower
+    from ..core.torre.planificacion.selected_tower import SelectedTower
 else:
-    from core.grafo.selected_tower import SelectedTower
+    from core.torre.planificacion.selected_tower import SelectedTower
 
 
 class SelectedTowerResponse(BaseModel):

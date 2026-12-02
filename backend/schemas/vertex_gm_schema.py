@@ -1,11 +1,11 @@
 from pydantic import BaseModel, ConfigDict
 
 if __package__.startswith("backend."):
-    from ..core.vertice.maze_vertex_role import MazeVertexRole
-    from ..core.vertice.vertexGM import VertexGM
+    from ..core.vertice.GM.maze_vertex_role import MazeVertexRole
+    from ..core.vertice.GM.vertexGM import VertexGM
 else:
-    from core.vertice.maze_vertex_role import MazeVertexRole
-    from core.vertice.vertexGM import VertexGM
+    from core.vertice.GM.maze_vertex_role import MazeVertexRole
+    from core.vertice.GM.vertexGM import VertexGM
 
 
 class VertexGMInput(BaseModel):

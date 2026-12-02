@@ -155,24 +155,52 @@ Proyecto-grafos/
 │   │   └── scenario/
 │   │       ├── scenario.py     # fachada ScenarioService
 │   │       └── funciones/      # un archivo por función
-│   ├── core/
-│   │   ├── arista/             # EdgeMain, EdgeGE, EdgeGM, ConnectionType, TravelMode
+│   ├── core/                   # cada entidad: Common + GE + GM; lógica compleja en funciones/
+│   │   ├── vertice/
+│   │   │   ├── verticeCommon/  # VertexMain
+│   │   │   ├── GE/             # VertexGE, PositionType
+│   │   │   │   └── funciones/  # validate_tower_data
+│   │   │   └── GM/             # VertexGM, MazeVertexRole
+│   │   ├── arista/
+│   │   │   ├── aristaCommon/   # EdgeMain
+│   │   │   ├── GE/             # EdgeGE, ConnectionType, TravelMode
+│   │   │   │   └── funciones/  # validate_bridge_resistance
+│   │   │   └── GM/             # EdgeGM
 │   │   ├── grafo/
-│   │   │   ├── graph.py        # Graph base (solo delega)
-│   │   │   ├── graphGE.py
-│   │   │   ├── graphGM.py
-│   │   │   ├── path_result.py, spanning_tree.py, tree_edge.py,
-│   │   │   │   selected_tower.py, tower_plan.py  # resultados de algoritmos
-│   │   │   └── funciones/
-│   │   │       ├── graph_common/  # ambos grafos: add_vertex/edge, BFS, DFS, Dijkstra...
-│   │   │       ├── graph_GE/      # find_base, minimum_spanning_tree (Prim),
-│   │   │       │                  # watched_corridors, tower_score, select_towers
-│   │   │       └── graph_GM/      # find_entry, find_exit, fastest_route
-│   │   ├── heap/               # MinHeap (cola de prioridad propia)
-│   │   ├── queue/
-│   │   ├── stack/
-│   │   └── vertice/            # VertexMain, VertexGE, VertexGM
-│   ├── utils/                  # funciones reutilizables (validadores numéricos, geometría)
+│   │   │   ├── grafoCommon/    # Graph (solo delega), graph_errors, PathResult
+│   │   │   │   └── funciones/  # add_vertex/edge, BFS, DFS, run_dijkstra (único Dijkstra),
+│   │   │   │                   # shortest_path, follow_previous, find_unique_vertex...
+│   │   │   ├── GE/             # GraphGE (delega en MST y torre/planificacion)
+│   │   │   │   └── funciones/  # find_base
+│   │   │   ├── GM/             # GraphGM
+│   │   │   │   └── funciones/  # find_entry, find_exit, fastest_route
+│   │   │   └── MST/            # SpanningTree, TreeEdge
+│   │   │       └── funciones/  # minimum_spanning_tree (Prim)
+│   │   ├── tropa/              # Soldier, SoldierType, SoldierStats, SoldierStatus,
+│   │   │   │                   # TargetingMode, SOLDIER_CATALOG (valores fijos del punto 5)
+│   │   │   └── funciones/      # can_attack
+│   │   ├── torre/              # Tower (ocupantes + reservas, máx. 3), errores
+│   │   │   ├── funciones/      # admit_soldier, build_towers (torres desde el plan)
+│   │   │   └── planificacion/  # TowerPlan, SelectedTower
+│   │   │       └── funciones/  # select_towers, tower_score, watched_corridors
+│   │   ├── convoy/             # Convoy (formación: una posición y una ruta), ConvoyStatus,
+│   │   │   │                   # EnemyUnit, EnemyType, EnemyStats, ENEMY_CATALOG (punto 6)
+│   │   │   └── funciones/      # build_convoy_units (ids con ceros), interpolate_position
+│   │   ├── simulacion/         # Simulation, LogicalClock (agenda sobre MinHeap), EventKind,
+│   │   │   │                   # ScheduledEvent, SimulationStatus, LogEntry, LogKind, errores
+│   │   │   └── funciones/      # start/advance_simulation, handle_combat_tick,
+│   │   │                       # handle_convoy_arrival, handle_time_limit, place/remove_soldier
+│   │   ├── navegacion/         # NavigationDecision
+│   │   │   └── funciones/      # danger_rate D(q), corridor_danger P(e), build_danger_weights w(e),
+│   │   │                       # choose_next_corridor (anti-retroceso), plan_next_move
+│   │   ├── combate/            # AttackEvent, CombatReport
+│   │   │   └── funciones/      # resolve_combat_tick, select_targets, effective_range, is_in_range
+│   │   └── estructurasAux/     # estructuras auxiliares propias
+│   │       ├── heap/           # MinHeap (cola de prioridad)
+│   │       ├── linked_list/    # Node, LinkedList (base de las estructuras FIFO)
+│   │       ├── queue/          # cola FIFO O(1) sobre LinkedList (BFS, rutas, eventos)
+│   │       └── stack/          # pila LIFO (DFS)
+│   ├── utils/                  # funciones reutilizables (validadores numéricos, geometría, tolerancias)
 │   └── tests/
 └── frontend/
     └── src/
@@ -194,8 +222,12 @@ Proyecto-grafos/
 - `repository/`: guarda el escenario cargado; los servicios lo reciben por constructor.
 - `schemas/`: entradas y respuestas Pydantic, un archivo por cosa. Solo validan
   la forma del JSON; las reglas las aplican las clases del core.
-- `core/`: estructuras de datos propias (vértices, aristas, grafos, cola, pila, heap).
-  Cada grafo delega su lógica en `core/grafo/funciones/`.
+- `core/`: estructuras de datos propias. `vertice/`, `arista/` y `grafo/` tienen
+  una carpeta común (`verticeCommon`, `aristaCommon`, `grafoCommon`) y una por grafo
+  (`GE`, `GM`) con su clase principal, sus clases auxiliares y su `funciones/`.
+  Cada estructura completa nueva (MST, tropa, torre, convoy, combate, navegacion, simulacion) tiene su
+  propia carpeta con el mismo patrón; `estructurasAux/` guarda la cola, la pila,
+  el heap y la lista enlazada.
 - `utils/`: funciones reutilizables que no son estructuras de datos.
 - `frontend/src/services/`: contiene las llamadas HTTP.
 - `frontend/src/hooks/`: contiene estado y acciones reutilizables.
@@ -215,6 +247,12 @@ Proyecto-grafos/
 | `GET` | `/api/graphs/{ge\|gm}/traversals/depth-first?start={id}` | Ejecuta DFS |
 | `GET` | `/api/graphs/ge/spanning-tree?mode={foot\|moto}` | Árbol de expansión mínima T_E desde la base (Prim; `foot` por defecto) |
 | `GET` | `/api/graphs/ge/tower-plan` | Selección iterativa de torres: torres elegidas, corredores vigilados, cobertura total y árbol |
+| `POST` | `/api/simulation` | Crea o reinicia el enfrentamiento desde el escenario cargado (torres del plan, convoy del JSON, reloj en 0) |
+| `GET` | `/api/simulation` | Estado actual: tiempo, resultado, convoy, torres, soldados y bitácora (409 si no hay o si cambió el escenario) |
+| `POST` | `/api/simulation/soldiers` | Coloca un soldado en una torre antes de iniciar (provisional y gratis) |
+| `DELETE` | `/api/simulation/soldiers/{id}` | Quita un soldado antes de iniciar |
+| `POST` | `/api/simulation/start` | Inicia el reloj lógico |
+| `POST` | `/api/simulation/advance` | Avanza `{seconds}` segundos lógicos (0 < s ≤ 60) y devuelve lo ocurrido en `new_log` |
 
 Los grafos se construyen al cargar el escenario (ya no se crean vértices ni
 aristas a mano). El escenario se conserva en memoria y se pierde al reiniciar
@@ -270,9 +308,9 @@ Invariantes validadas actualmente:
 ### Backend
 
 1. Añadir un schema por cosa en `backend/schemas/` (importando los de sus partes).
-2. Poner las reglas de cada entidad en su clase del core, y la lógica de los
-   grafos en `backend/core/grafo/funciones/` (`graph_common/` si sirve para ambos,
-   `graph_GE/` o `graph_GM/` si es exclusiva de uno).
+2. Poner cada clase del core en la carpeta de su entidad: `<entidad>Common/` si
+   sirve para ambos grafos, `GE/` o `GM/` si es exclusiva de uno. La lógica
+   compleja va en la `funciones/` de esa misma carpeta y la clase solo la llama.
 3. Coordinar el caso de uso en `backend/service/<servicio>/funciones/` y
    exponerlo desde la fachada `backend/service/<servicio>/<servicio>.py`.
 4. Exponer rutas pequeñas en `backend/controllers/`.

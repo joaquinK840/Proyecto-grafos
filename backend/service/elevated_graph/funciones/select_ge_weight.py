@@ -1,11 +1,11 @@
 from typing import Callable, Optional
 
 if __package__.startswith("backend."):
-    from ....core.arista.edgeGE import EdgeGE
-    from ....core.arista.travel_mode import TravelMode
+    from ....core.arista.GE.edgeGE import EdgeGE
+    from ....core.arista.GE.travel_mode import TravelMode
 else:
-    from core.arista.edgeGE import EdgeGE
-    from core.arista.travel_mode import TravelMode
+    from core.arista.GE.edgeGE import EdgeGE
+    from core.arista.GE.travel_mode import TravelMode
 
 
 # Transport mode -> function that reads that mode's time from a GE edge.

@@ -3,11 +3,11 @@ from typing import Optional
 from pydantic import BaseModel, ConfigDict
 
 if __package__.startswith("backend."):
-    from ..core.arista.connection_type import ConnectionType
-    from ..core.arista.edgeGE import EdgeGE
+    from ..core.arista.GE.connection_type import ConnectionType
+    from ..core.arista.GE.edgeGE import EdgeGE
 else:
-    from core.arista.connection_type import ConnectionType
-    from core.arista.edgeGE import EdgeGE
+    from core.arista.GE.connection_type import ConnectionType
+    from core.arista.GE.edgeGE import EdgeGE
 
 
 class EdgeGEInput(BaseModel):

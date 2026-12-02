@@ -14,7 +14,8 @@ export type NodeTone =
   | "heliport"
   | "entry"
   | "exit"
-  | "intersection";
+  | "intersection"
+  | "convoy";
 
 /** Visual category of an edge. */
 export type LinkTone = "path" | "bridge" | "corridor";

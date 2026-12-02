@@ -64,6 +64,12 @@
     "bridge_rebuild_time": 10,
     "bridge_rebuild_people": 1,
     "initial_budget": 1000,
-    "time_limit": 300
+    "time_limit": 300,
+    "combat_interval": 0.1
+  },
+  "convoy": {
+    "tank": 0,
+    "truck": 1,
+    "robot": 2
   }
 }
