@@ -1,9 +1,9 @@
 from pydantic import BaseModel, ConfigDict
 
 if __package__.startswith("backend."):
-    from ..core.arista.edgeGM import EdgeGM
+    from ..core.arista.GM.edgeGM import EdgeGM
 else:
-    from core.arista.edgeGM import EdgeGM
+    from core.arista.GM.edgeGM import EdgeGM
 
 
 class EdgeGMInput(BaseModel):

@@ -1,13 +1,13 @@
 if __package__.startswith("backend."):
-    from ....core.grafo.graphGM import GraphGM
-    from ....core.vertice.vertexGM import VertexGM
-    from ....core.arista.edgeGM import EdgeGM
+    from ....core.grafo.GM.graphGM import GraphGM
+    from ....core.vertice.GM.vertexGM import VertexGM
+    from ....core.arista.GM.edgeGM import EdgeGM
     from ....schemas.graph_gm_schema import GraphGMInput
     from .as_scenario_error import as_scenario_error
 else:
-    from core.grafo.graphGM import GraphGM
-    from core.vertice.vertexGM import VertexGM
-    from core.arista.edgeGM import EdgeGM
+    from core.grafo.GM.graphGM import GraphGM
+    from core.vertice.GM.vertexGM import VertexGM
+    from core.arista.GM.edgeGM import EdgeGM
     from schemas.graph_gm_schema import GraphGMInput
     from service.scenario.funciones.as_scenario_error import as_scenario_error
 

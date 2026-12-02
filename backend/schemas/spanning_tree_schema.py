@@ -1,12 +1,12 @@
 from pydantic import BaseModel
 
 if __package__.startswith("backend."):
-    from ..core.arista.travel_mode import TravelMode
-    from ..core.grafo.spanning_tree import SpanningTree
+    from ..core.arista.GE.travel_mode import TravelMode
+    from ..core.grafo.MST.spanning_tree import SpanningTree
     from .spanning_tree_edge_schema import SpanningTreeEdgeResponse
 else:
-    from core.arista.travel_mode import TravelMode
-    from core.grafo.spanning_tree import SpanningTree
+    from core.arista.GE.travel_mode import TravelMode
+    from core.grafo.MST.spanning_tree import SpanningTree
     from schemas.spanning_tree_edge_schema import SpanningTreeEdgeResponse
 
 

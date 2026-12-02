@@ -1,9 +1,9 @@
 if __package__.startswith("backend."):
-    from ....core.grafo.graph import Graph
+    from ....core.grafo.grafoCommon.graph import Graph
     from ....domain.graph_kind import GraphKind
     from ....repository.scenario_repository import ScenarioRepository
 else:
-    from core.grafo.graph import Graph
+    from core.grafo.grafoCommon.graph import Graph
     from domain.graph_kind import GraphKind
     from repository.scenario_repository import ScenarioRepository
 

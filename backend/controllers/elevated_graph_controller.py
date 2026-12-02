@@ -1,14 +1,14 @@
 from fastapi import APIRouter
 
 if __package__.startswith("backend."):
-    from ..core.arista.travel_mode import TravelMode
+    from ..core.arista.GE.travel_mode import TravelMode
     from ..domain.graph_kind import GraphKind
     from ..schemas.spanning_tree_schema import SpanningTreeResponse
     from ..schemas.tower_plan_schema import TowerPlanResponse
     from ..service.elevated_graph.elevated_graph import elevated_graph_service
     from ..service.graph.graph import graph_service
 else:
-    from core.arista.travel_mode import TravelMode
+    from core.arista.GE.travel_mode import TravelMode
     from domain.graph_kind import GraphKind
     from schemas.spanning_tree_schema import SpanningTreeResponse
     from schemas.tower_plan_schema import TowerPlanResponse

@@ -764,3 +764,102 @@ button:focus-visible {
   color: #fda4af;
   background: rgb(76 5 25 / 60%);
 }
+
+/* ---------- Simulation ---------- */
+
+.node-convoy,
+.tone-convoy {
+  --node-fill: #7c2d12;
+  --node-stroke: #fb923c;
+}
+
+.graph-node.node-convoy > circle {
+  stroke-width: 3.5px;
+  filter: drop-shadow(0 0 9px rgb(251 146 60 / 75%));
+}
+
+.hp-bar {
+  display: block;
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(51 65 85 / 55%);
+}
+
+.hp-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  transition: width 250ms ease;
+}
+
+.hp-bar > .is-high {
+  background: #34d399;
+}
+
+.hp-bar > .is-mid {
+  background: #fbbf24;
+}
+
+.hp-bar > .is-low {
+  background: #f43f5e;
+}
+
+.log-line {
+  display: flex;
+  gap: 10px;
+  border-left: 3px solid rgb(71 85 105 / 80%);
+  border-radius: 6px;
+  padding: 4px 8px;
+  color: #cbd5e1;
+  font-size: 13px;
+  line-height: 1.45;
+  background: rgb(30 41 59 / 35%);
+}
+
+.log-time {
+  flex: none;
+  min-width: 74px;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+.tone-log-move {
+  border-left-color: #34d399;
+}
+
+.tone-log-attack {
+  border-left-color: #e879f9;
+}
+
+.tone-log-kill {
+  border-left-color: #fb923c;
+  color: #fed7aa;
+}
+
+.tone-log-end {
+  border-left-color: #22d3ee;
+  color: #fff;
+  font-weight: 600;
+}
+
+.result-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid;
+  border-radius: 16px;
+  padding: 14px 18px;
+}
+
+.result-banner.is-victory {
+  border-color: rgb(52 211 153 / 55%);
+  color: #a7f3d0;
+  background: linear-gradient(135deg, rgb(6 78 59 / 55%), rgb(15 23 42 / 60%));
+}
+
+.result-banner.is-defeat {
+  border-color: rgb(244 63 94 / 55%);
+  color: #fecdd3;
+  background: linear-gradient(135deg, rgb(76 5 25 / 60%), rgb(15 23 42 / 60%));
+}

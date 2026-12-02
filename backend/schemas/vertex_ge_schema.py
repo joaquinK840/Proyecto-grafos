@@ -3,11 +3,11 @@ from typing import Optional
 from pydantic import BaseModel, ConfigDict
 
 if __package__.startswith("backend."):
-    from ..core.vertice.position_type import PositionType
-    from ..core.vertice.vertexGE import VertexGE
+    from ..core.vertice.GE.position_type import PositionType
+    from ..core.vertice.GE.vertexGE import VertexGE
 else:
-    from core.vertice.position_type import PositionType
-    from core.vertice.vertexGE import VertexGE
+    from core.vertice.GE.position_type import PositionType
+    from core.vertice.GE.vertexGE import VertexGE
 
 
 class VertexGEInput(BaseModel):

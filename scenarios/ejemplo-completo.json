@@ -89,7 +89,8 @@
     "bridge_rebuild_time": 20,
     "bridge_rebuild_people": 2,
     "initial_budget": 1500,
-    "time_limit": 300
+    "time_limit": 300,
+    "combat_interval": 0.1
   },
   "convoy": {
     "tank": 2,

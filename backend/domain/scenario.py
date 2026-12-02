@@ -1,12 +1,12 @@
 if __package__.startswith("backend."):
-    from ..core.grafo.graph import Graph
-    from ..core.grafo.graphGE import GraphGE
-    from ..core.grafo.graphGM import GraphGM
+    from ..core.grafo.grafoCommon.graph import Graph
+    from ..core.grafo.GE.graphGE import GraphGE
+    from ..core.grafo.GM.graphGM import GraphGM
     from .graph_kind import GraphKind
 else:
-    from core.grafo.graph import Graph
-    from core.grafo.graphGE import GraphGE
-    from core.grafo.graphGM import GraphGM
+    from core.grafo.grafoCommon.graph import Graph
+    from core.grafo.GE.graphGE import GraphGE
+    from core.grafo.GM.graphGM import GraphGM
     from domain.graph_kind import GraphKind
 
 

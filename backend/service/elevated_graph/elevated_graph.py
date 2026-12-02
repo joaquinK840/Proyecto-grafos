@@ -1,16 +1,16 @@
 if __package__.startswith("backend."):
-    from ...core.arista.travel_mode import TravelMode
-    from ...core.grafo.spanning_tree import SpanningTree
-    from ...core.grafo.tower_plan import TowerPlan
+    from ...core.arista.GE.travel_mode import TravelMode
+    from ...core.grafo.MST.spanning_tree import SpanningTree
+    from ...core.torre.planificacion.tower_plan import TowerPlan
     from ...domain.graph_kind import GraphKind
     from ...repository.scenario_repository import ScenarioRepository, scenario_repository
     from ..graph.funciones.get_graph import get_graph
     from .funciones.build_spanning_tree import build_spanning_tree
     from .funciones.plan_towers import plan_towers
 else:
-    from core.arista.travel_mode import TravelMode
-    from core.grafo.spanning_tree import SpanningTree
-    from core.grafo.tower_plan import TowerPlan
+    from core.arista.GE.travel_mode import TravelMode
+    from core.grafo.MST.spanning_tree import SpanningTree
+    from core.torre.planificacion.tower_plan import TowerPlan
     from domain.graph_kind import GraphKind
     from repository.scenario_repository import ScenarioRepository, scenario_repository
     from service.graph.funciones.get_graph import get_graph

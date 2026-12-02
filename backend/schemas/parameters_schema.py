@@ -17,6 +17,8 @@ class ExecutionParametersInput(BaseModel):
         bridge_rebuild_people: people busy while rebuilding (> 0).
         initial_budget: starting budget (>= 0).
         time_limit: seconds until victory by resistance (> 0).
+        combat_interval: seconds between two combat updates of the logical
+            clock (> 0, 0.1 by default).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -29,3 +31,4 @@ class ExecutionParametersInput(BaseModel):
     bridge_rebuild_people: int = Field(default=1, gt=0)
     initial_budget: int = Field(default=0, ge=0)
     time_limit: float = Field(default=300, gt=0)
+    combat_interval: float = Field(default=0.1, gt=0)

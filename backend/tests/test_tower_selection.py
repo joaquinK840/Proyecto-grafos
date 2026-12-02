@@ -1,14 +1,14 @@
 import unittest
 
-from backend.core.arista.connection_type import ConnectionType
-from backend.core.arista.edgeGE import EdgeGE
-from backend.core.arista.edgeGM import EdgeGM
-from backend.core.grafo.funciones.graph_GE.tower_score import tower_score
-from backend.core.grafo.funciones.graph_GE.watched_corridors import watched_corridors
-from backend.core.grafo.graphGE import GraphGE
-from backend.core.vertice.position_type import PositionType
-from backend.core.vertice.vertexGE import VertexGE
-from backend.core.vertice.vertexGM import VertexGM
+from backend.core.arista.GE.connection_type import ConnectionType
+from backend.core.arista.GE.edgeGE import EdgeGE
+from backend.core.arista.GM.edgeGM import EdgeGM
+from backend.core.torre.planificacion.funciones.tower_score import tower_score
+from backend.core.torre.planificacion.funciones.watched_corridors import watched_corridors
+from backend.core.grafo.GE.graphGE import GraphGE
+from backend.core.vertice.GE.position_type import PositionType
+from backend.core.vertice.GE.vertexGE import VertexGE
+from backend.core.vertice.GM.vertexGM import VertexGM
 from backend.repository.scenario_repository import ScenarioRepository
 from backend.schemas.scenario_schema import ScenarioPayload
 from backend.service.elevated_graph.elevated_graph import ElevatedGraphService
