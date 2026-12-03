@@ -2,12 +2,12 @@ if __package__.startswith("backend."):
     from ....core.arista.GE.travel_mode import TravelMode
     from ....core.grafo.GE.graphGE import GraphGE
     from ....core.grafo.MST.spanning_tree import SpanningTree
-    from .select_ge_weight import select_ge_weight
+    from ....core.arista.GE.funciones.select_ge_weight import select_ge_weight
 else:
     from core.arista.GE.travel_mode import TravelMode
     from core.grafo.GE.graphGE import GraphGE
     from core.grafo.MST.spanning_tree import SpanningTree
-    from service.elevated_graph.funciones.select_ge_weight import select_ge_weight
+    from core.arista.GE.funciones.select_ge_weight import select_ge_weight
 
 
 def build_spanning_tree(graph: GraphGE, mode: TravelMode) -> SpanningTree:

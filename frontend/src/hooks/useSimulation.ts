@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { simulationApi } from "../services/simulationApi";
+import { simulationApi, type TransportOrder } from "../services/simulationApi";
 import type { ScenarioSummary } from "../types/scenario";
 import type { LogEntry, SimulationState, SoldierType } from "../types/simulation";
 
@@ -21,13 +21,14 @@ const MAX_LOG = 400;
  * while the previous advance is still on its way.
  *
  * @param summary Loaded scenario (a new one restarts the confrontation).
- * @returns The state, the accumulated log, the towers that attacked in the
- *          last advance, playback controls and the actions.
+ * @returns The state, the accumulated log, the towers and soldiers that
+ *          attacked in the last advance, playback controls and the actions.
  */
 export function useSimulation(summary: ScenarioSummary | null) {
   const [state, setState] = useState<SimulationState | null>(null);
   const [log, setLog] = useState<LogEntry[]>([]);
   const [attackingTowers, setAttackingTowers] = useState<string[]>([]);
+  const [attackingSoldiers, setAttackingSoldiers] = useState<string[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [isBusy, setIsBusy] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -51,11 +52,9 @@ export function useSimulation(summary: ScenarioSummary | null) {
         setLog((previous) =>
           mode === "replace" ? next.recent_log : [...previous, ...next.new_log].slice(-MAX_LOG),
         );
-        setAttackingTowers(
-          next.new_log
-            .filter((entry) => entry.kind === "attack")
-            .map((entry) => String(entry.data.tower_id)),
-        );
+        const attacks = next.new_log.filter((entry) => entry.kind === "attack");
+        setAttackingTowers(attacks.map((entry) => String(entry.data.tower_id)));
+        setAttackingSoldiers(attacks.map((entry) => String(entry.data.soldier_id)));
         if (next.status !== "running") setIsPlaying(false);
       } catch (cause) {
         setIsPlaying(false);
@@ -119,6 +118,7 @@ export function useSimulation(summary: ScenarioSummary | null) {
     state,
     log,
     attackingTowers,
+    attackingSoldiers,
     error,
     isBusy,
     isPlaying,
@@ -128,9 +128,23 @@ export function useSimulation(summary: ScenarioSummary | null) {
     togglePlay,
     start: () => apply(() => simulationApi.start(), "replace"),
     step: (seconds: number) => advance(seconds),
-    placeSoldier: (towerId: string, soldierType: SoldierType) =>
-      apply(() => simulationApi.placeSoldier(towerId, soldierType), "replace"),
-    removeSoldier: (soldierId: string) =>
-      apply(() => simulationApi.removeSoldier(soldierId), "replace"),
+    /** Buy a soldier; its entry is appended to the accumulated log. */
+    recruit: (soldierType: SoldierType) => apply(() => simulationApi.recruit(soldierType), "append"),
+    /** Buy an engineer; the purchase (and a crew dispatch, if any) is appended to the log. */
+    recruitEngineer: () => apply(() => simulationApi.recruitEngineer(), "append"),
+    /**
+     * Order a ground transport.
+     *
+     * @returns True when the backend accepted it (so the form can reset).
+     */
+    orderTransport: async (order: TransportOrder) => {
+      let accepted = false;
+      await apply(async () => {
+        const next = await simulationApi.orderTransport(order);
+        accepted = true;
+        return next;
+      }, "append");
+      return accepted;
+    },
   };
 }

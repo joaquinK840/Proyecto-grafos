@@ -88,6 +88,7 @@
     "height_beta": 0.1,
     "bridge_rebuild_time": 20,
     "bridge_rebuild_people": 2,
+    "engineer_cost": 100,
     "initial_budget": 1500,
     "time_limit": 300,
     "combat_interval": 0.1

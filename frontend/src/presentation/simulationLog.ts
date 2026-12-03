@@ -1,8 +1,9 @@
-import type { LogEntry, SimulationStatus } from "../types/simulation";
+import type { LogEntry, SimulationStatus, SoldierType, TravelMode } from "../types/simulation";
 import { formatNumber, formatSeconds } from "./formatters";
+import { SOLDIER_LABELS, TRAVEL_MODE_LABELS } from "./soldierCatalog";
 
 /** Visual category of a log line. */
-export type LogTone = "info" | "move" | "attack" | "kill" | "end";
+export type LogTone = "info" | "move" | "troop" | "warn" | "attack" | "kill" | "end";
 
 /** A log entry translated for the user. */
 export interface LogLine {
@@ -10,12 +11,6 @@ export interface LogLine {
   text: string;
   tone: LogTone;
 }
-
-const SOLDIER_LABELS: Record<string, string> = {
-  infantry: "Infantería",
-  sniper: "Francotirador",
-  artillery: "Artillero",
-};
 
 /** Spanish title of every final result. */
 export const RESULT_LABELS: Record<SimulationStatus, string> = {
@@ -79,7 +74,7 @@ export function describeLogEntry(entry: LogEntry): LogLine {
         time,
         tone: "attack",
         text:
-          `${String(data.tower_id)} · ${SOLDIER_LABELS[String(data.soldier_type)] ?? data.soldier_type} ` +
+          `${String(data.tower_id)} · ${SOLDIER_LABELS[data.soldier_type as SoldierType] ?? data.soldier_type} ` +
           `${String(data.soldier_id)} atacó a ${list(data.target_ids).join(", ")} ` +
           `(${formatNumber(Number(data.damage))} de daño).`,
       };
@@ -95,9 +90,130 @@ export function describeLogEntry(entry: LogEntry): LogLine {
         tone: "end",
         text: `${RESULT_LABELS[data.result as SimulationStatus] ?? String(data.result)}: ${describeReason(data)}`,
       };
+    case "soldier_recruited":
+      return {
+        time,
+        tone: "info",
+        text:
+          `Compra: ${SOLDIER_LABELS[data.soldier_type as SoldierType] ?? data.soldier_type} ` +
+          `${String(data.soldier_id)} aparece en la base ${String(data.base_id)} ` +
+          `(−${String(data.cost)}, quedan ${String(data.available)}).`,
+      };
+    case "transport_ordered":
+      return { time, tone: "troop", text: describeOrder(data) };
+    case "transport_rerouted":
+      return {
+        time,
+        tone: "warn",
+        text:
+          `${String(data.trip_id)} recalcula en ${String(data.vertex)}: un tramo de su ruta ya no está ` +
+          `disponible. Nueva ruta ${list(data.route).join(" → ")}, llegada t = ` +
+          `${formatSeconds(Number(data.arrival_time))}.`,
+      };
+    case "transport_stalled":
+      return {
+        time,
+        tone: "warn",
+        text:
+          `${String(data.trip_id)} queda detenido en ${String(data.vertex)}: no hay ruta hacia ` +
+          `${String(data.destination)}. Reanudará cuando vuelva la conectividad.`,
+      };
+    case "transport_resumed":
+      return {
+        time,
+        tone: "troop",
+        text:
+          `${String(data.trip_id)} reanuda desde ${String(data.vertex)} por ${list(data.route).join(" → ")}.`,
+      };
+    case "engineer_recruited":
+      return {
+        time,
+        tone: "info",
+        text:
+          `Compra: ingeniero ${String(data.engineer_id)} aparece en la base ${String(data.base_id)} ` +
+          `(−${String(data.cost)}, quedan ${String(data.available)}).`,
+      };
+    case "bridge_destroyed":
+      return {
+        time,
+        tone: "warn",
+        text:
+          `Puente ${String(data.bridge_id)} destruido` +
+          (data.trip_id ? `: la moto de ${String(data.trip_id)} terminó de cruzar y su resistencia llegó a 0` : "") +
+          `. Ya no admite nuevos cruces; entra a la cola de reparación en el puesto #${String(data.queue_position)}.`,
+      };
+    case "repair_waiting":
+      return {
+        time,
+        tone: "warn",
+        text: data.unreachable
+          ? `Reparación en espera: ningún puente de la cola (${list(data.queued).join(", ")}) se puede alcanzar a pie desde la base.`
+          : `Reparación en espera: faltan ${String(data.missing)} ingenieros en la base ` +
+            `(hay ${String(data.available)} de ${String(data.needed)}) para reparar ${list(data.queued).join(", ")}.`,
+      };
+    case "repair_dispatched":
+      return {
+        time,
+        tone: "troop",
+        text: list(data.route).length
+          ? `Cuadrilla ${list(data.engineer_ids).join(" y ")} sale a pie hacia ${String(data.bridge_id)} ` +
+            `(trabajará en ${String(data.site)}) por ${list(data.route).join(" → ")}, llegada t = ` +
+            `${formatSeconds(Number(data.arrival_time))}.`
+          : `Cuadrilla ${list(data.engineer_ids).join(" y ")} empieza en la base a reparar ${String(data.bridge_id)}.`,
+      };
+    case "repair_started":
+      return {
+        time,
+        tone: "troop",
+        text:
+          `Cuadrilla en ${String(data.site)}: empieza a reconstruir ${String(data.bridge_id)}, ` +
+          `listo en t = ${formatSeconds(Number(data.rebuild_at))}.`,
+      };
+    case "bridge_rebuilt":
+      return {
+        time,
+        tone: "move",
+        text:
+          `Puente ${String(data.bridge_id)} reconstruido (resistencia ${String(data.resistance)}): vuelve a ` +
+          `estar disponible y los traslados detenidos reintentan. La cuadrilla regresa a la base.`,
+      };
+    case "engineers_returned":
+      return {
+        time,
+        tone: "info",
+        text: `${list(data.engineer_ids).join(" y ")} vuelven a la base tras reparar ${String(data.bridge_id)}: disponibles otra vez.`,
+      };
+    case "transport_completed":
+      return {
+        time,
+        tone: "troop",
+        text: data.is_tower
+          ? `${list(data.soldier_ids).join(" y ")} llegan a la torre ${String(data.destination)}: ` +
+            `atacarán desde la siguiente actualización de combate.`
+          : `${list(data.soldier_ids).join(" y ")} llegan a ${String(data.destination)} (no es torre: no atacan).`,
+      };
     default:
       return { time, tone: "info", text: entry.kind };
   }
+}
+
+/**
+ * Explain an accepted ground transport.
+ *
+ * @param data Data of a `transport_ordered` entry.
+ * @returns Sentence with mode, soldiers, route, estimated arrival and, when
+ *          they apply, the tower places reserved and the towers left.
+ */
+function describeOrder(data: Record<string, unknown>): string {
+  const mode = TRAVEL_MODE_LABELS[data.mode as TravelMode] ?? String(data.mode);
+  let text =
+    `Traslado ${String(data.trip_id)} (${mode.toLowerCase()}): ${list(data.soldier_ids).join(" y ")} ` +
+    `de ${String(data.origin)} a ${String(data.destination)} por ${list(data.route).join(" → ")}, ` +
+    `${formatSeconds(Number(data.travel_time))} (llegada t = ${formatSeconds(Number(data.arrival_time))}).`;
+  if (data.tower_reserved) text += " Lugar reservado en la torre.";
+  const left = list(data.left_towers);
+  if (left.length) text += ` Dejan ${left.join(", ")}: no atacan mientras viajan.`;
+  return text;
 }
 
 /**

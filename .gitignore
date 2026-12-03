@@ -33,3 +33,7 @@ pnpm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+#imagenes locales
+img
+pixel_art_sprites_svg

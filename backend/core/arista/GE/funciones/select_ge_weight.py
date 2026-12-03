@@ -1,8 +1,8 @@
 from typing import Callable, Optional
 
 if __package__.startswith("backend."):
-    from ....core.arista.GE.edgeGE import EdgeGE
-    from ....core.arista.GE.travel_mode import TravelMode
+    from ..edgeGE import EdgeGE
+    from ..travel_mode import TravelMode
 else:
     from core.arista.GE.edgeGE import EdgeGE
     from core.arista.GE.travel_mode import TravelMode

@@ -16,12 +16,13 @@ else:
     from core.simulacion.funciones.finish_simulation import finish_simulation
 
 
-def handle_convoy_arrival(simulation, time: float) -> None:
+def handle_convoy_arrival(simulation, event: ScheduledEvent) -> None:
     """Process the convoy reaching an intersection.
 
     Receives:
         simulation: running Simulation.
-        time: exact arrival instant (or 0 for the first decision at the entry).
+        event: the CONVOY_ARRIVAL taken from the agenda; its time is the
+            exact arrival instant (or 0 for the first decision at the entry).
     Returns:
         None.
     How it works:
@@ -35,6 +36,7 @@ def handle_convoy_arrival(simulation, time: float) -> None:
            the first corridor of the route and its next arrival is
            scheduled at the exact arrival time (not rounded to a tick).
     """
+    time = event.time
     convoy = simulation.get_convoy()
     maze = simulation.get_maze()
     if convoy.update(time):

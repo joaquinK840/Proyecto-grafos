@@ -41,16 +41,18 @@ Tailwind CSS.
 
 ### Pendiente
 
-- [ ] Integrar el escenario cargado con las estructuras visuales GE/GM.
-- [ ] Construir el árbol de expansión mínima.
-- [ ] Seleccionar torres por cobertura y costo.
-- [ ] Implementar soldados, convoy y unidades enemigas.
-- [ ] Implementar combate y cálculo de peligro.
-- [ ] Implementar navegación reactiva.
-- [ ] Implementar puentes dinámicos y reconstrucción.
-- [ ] Implementar transporte aéreo y terrestre.
-- [ ] Implementar presupuesto, reservas y reloj lógico.
-- [ ] Implementar condiciones de finalización.
+- [x] Integrar el escenario cargado con las estructuras visuales GE/GM.
+- [x] Construir el árbol de expansión mínima.
+- [x] Seleccionar torres por cobertura y costo.
+- [x] Implementar soldados, convoy y unidades enemigas.
+- [x] Implementar combate y cálculo de peligro.
+- [x] Implementar navegación reactiva.
+- [x] Implementar puentes dinámicos y reconstrucción con ingenieros (punto 8).
+- [x] Implementar transporte terrestre (punto 7).
+- [ ] Implementar transporte aéreo (punto 9).
+- [x] Implementar compra con presupuesto, reservas de torres y reloj lógico.
+- [ ] Usar el presupuesto reservado en los vuelos (punto 9).
+- [x] Implementar condiciones de finalización.
 - [ ] Añadir dos escenarios JSON documentados.
 - [ ] Añadir manual técnico y manual de usuario.
 
@@ -164,7 +166,8 @@ Proyecto-grafos/
 │   │   ├── arista/
 │   │   │   ├── aristaCommon/   # EdgeMain
 │   │   │   ├── GE/             # EdgeGE, ConnectionType, TravelMode
-│   │   │   │   └── funciones/  # validate_bridge_resistance
+│   │   │   │   └── funciones/  # validate_bridge_resistance, select_ge_weight (medio → tiempo),
+│   │   │                   # apply_crossing_wear (desgaste de puentes en moto)
 │   │   │   └── GM/             # EdgeGM
 │   │   ├── grafo/
 │   │   │   ├── grafoCommon/    # Graph (solo delega), graph_errors, PathResult
@@ -185,11 +188,23 @@ Proyecto-grafos/
 │   │   │       └── funciones/  # select_towers, tower_score, watched_corridors
 │   │   ├── convoy/             # Convoy (formación: una posición y una ruta), ConvoyStatus,
 │   │   │   │                   # EnemyUnit, EnemyType, EnemyStats, ENEMY_CATALOG (punto 6)
-│   │   │   └── funciones/      # build_convoy_units (ids con ceros), interpolate_position
+│   │   │   └── funciones/      # build_convoy_units (ids con ceros)
+│   │   ├── presupuesto/        # Budget (disponible y reservado, nunca negativo), errores
+│   │   ├── ingeniero/          # Engineer, EngineerStatus (cuadrillas de reparación, solo a pie)
+│   │   ├── reparacion/         # RepairJob, RepairStatus, RepairSettings
+│   │   │   └── funciones/      # choose_repair_site, next_repairable (cola FIFO), missing_engineers
+│   │   ├── traslado/           # Trip (ruta pendiente en una cola; soldados o cuadrillas), TripPurpose,
+│   │   │   │                   # TripStatus, TripStep, TransportRequest, TRANSPORT_CAPACITY, errores
+│   │   │   └── funciones/      # validate_transport_request, find_ground_route, continue_trip
 │   │   ├── simulacion/         # Simulation, LogicalClock (agenda sobre MinHeap), EventKind,
 │   │   │   │                   # ScheduledEvent, SimulationStatus, LogEntry, LogKind, errores
 │   │   │   └── funciones/      # start/advance_simulation, handle_combat_tick,
-│   │   │                       # handle_convoy_arrival, handle_time_limit, place/remove_soldier
+│   │   │                       # handle_troop_arrival, handle_convoy_arrival, handle_time_limit,
+│   │   │                       # recruit_soldier, order_transport, retry_stalled_trips,
+│   │   │                       # schedule_trip_arrival, arrive_* (según el propósito del viaje),
+│   │   │                       # recruit_engineer, on_bridge_destroyed, dispatch_repairs,
+│   │   │                       # start_repair_work, handle_bridge_rebuilt, send_crew_home,
+│   │   │                       # finish_repair_job
 │   │   ├── navegacion/         # NavigationDecision
 │   │   │   └── funciones/      # danger_rate D(q), corridor_danger P(e), build_danger_weights w(e),
 │   │   │                       # choose_next_corridor (anti-retroceso), plan_next_move
@@ -225,7 +240,8 @@ Proyecto-grafos/
 - `core/`: estructuras de datos propias. `vertice/`, `arista/` y `grafo/` tienen
   una carpeta común (`verticeCommon`, `aristaCommon`, `grafoCommon`) y una por grafo
   (`GE`, `GM`) con su clase principal, sus clases auxiliares y su `funciones/`.
-  Cada estructura completa nueva (MST, tropa, torre, convoy, combate, navegacion, simulacion) tiene su
+  Cada estructura completa nueva (MST, tropa, torre, convoy, combate, navegacion, presupuesto,
+  traslado, simulacion) tiene su
   propia carpeta con el mismo patrón; `estructurasAux/` guarda la cola, la pila,
   el heap y la lista enlazada.
 - `utils/`: funciones reutilizables que no son estructuras de datos.
@@ -248,9 +264,10 @@ Proyecto-grafos/
 | `GET` | `/api/graphs/ge/spanning-tree?mode={foot\|moto}` | Árbol de expansión mínima T_E desde la base (Prim; `foot` por defecto) |
 | `GET` | `/api/graphs/ge/tower-plan` | Selección iterativa de torres: torres elegidas, corredores vigilados, cobertura total y árbol |
 | `POST` | `/api/simulation` | Crea o reinicia el enfrentamiento desde el escenario cargado (torres del plan, convoy del JSON, reloj en 0) |
-| `GET` | `/api/simulation` | Estado actual: tiempo, resultado, convoy, torres, soldados y bitácora (409 si no hay o si cambió el escenario) |
-| `POST` | `/api/simulation/soldiers` | Coloca un soldado en una torre antes de iniciar (provisional y gratis) |
-| `DELETE` | `/api/simulation/soldiers/{id}` | Quita un soldado antes de iniciar |
+| `GET` | `/api/simulation` | Estado actual: tiempo, resultado, presupuesto, convoy, torres (con reservas), soldados, traslados y bitácora (409 si no hay o si cambió el escenario) |
+| `POST` | `/api/simulation/soldiers` | Compra `{soldier_type}` con el presupuesto; el soldado aparece en la base (409 si no alcanza) |
+| `POST` | `/api/simulation/engineers` | Compra un ingeniero (costo `engineer_cost`); aparece en la base y entra a la cola automática de reparación de puentes |
+| `POST` | `/api/simulation/transports` | Traslado terrestre `{origin_id, destination_id, mode, soldier_ids}`: a pie 1 soldado, en moto 1 o 2 (409 con el motivo si falla una comprobación; el estado no cambia) |
 | `POST` | `/api/simulation/start` | Inicia el reloj lógico |
 | `POST` | `/api/simulation/advance` | Avanza `{seconds}` segundos lógicos (0 < s ≤ 60) y devuelve lo ocurrido en `new_log` |
 

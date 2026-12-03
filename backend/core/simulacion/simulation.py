@@ -3,9 +3,14 @@ if __package__.startswith("backend."):
     from .log_entry import LogEntry
     from .simulation_errors import SimulationStateError
     from .simulation_status import SimulationStatus
+    from ..arista.GE.travel_mode import TravelMode
+    from ..estructurasAux.queue.queue import queue
+    from ..reparacion.repair_settings import RepairSettings
     from ..tropa.soldier_type import SoldierType
-    from .funciones.place_soldier import place_soldier
-    from .funciones.remove_soldier import remove_soldier
+    from .funciones.recruit_engineer import recruit_engineer
+    from .funciones.recruit_soldier import recruit_soldier
+    from .funciones.order_transport import order_transport
+    from .funciones.retry_stalled_trips import retry_stalled_trips
     from .funciones.start_simulation import start_simulation
     from .funciones.advance_simulation import advance_simulation
     from ...utils.number_validator import validate_non_negative, validate_positive
@@ -14,9 +19,14 @@ else:
     from core.simulacion.log_entry import LogEntry
     from core.simulacion.simulation_errors import SimulationStateError
     from core.simulacion.simulation_status import SimulationStatus
+    from core.arista.GE.travel_mode import TravelMode
+    from core.estructurasAux.queue.queue import queue
+    from core.reparacion.repair_settings import RepairSettings
     from core.tropa.soldier_type import SoldierType
-    from core.simulacion.funciones.place_soldier import place_soldier
-    from core.simulacion.funciones.remove_soldier import remove_soldier
+    from core.simulacion.funciones.recruit_engineer import recruit_engineer
+    from core.simulacion.funciones.recruit_soldier import recruit_soldier
+    from core.simulacion.funciones.order_transport import order_transport
+    from core.simulacion.funciones.retry_stalled_trips import retry_stalled_trips
     from core.simulacion.funciones.start_simulation import start_simulation
     from core.simulacion.funciones.advance_simulation import advance_simulation
     from utils.number_validator import validate_non_negative, validate_positive
@@ -25,32 +35,41 @@ else:
 class Simulation:
     """Live state of one confrontation, driven by the logical clock (point 11).
 
-    It owns the maze, the built towers (with their soldiers), the convoy,
-    the scenario coefficients, the clock with its agenda, the state, the
-    rewards earned and the log. It only stores data; every operation is
-    delegated to ``simulacion/funciones``.
+    It owns the maze, its own copy of the elevated graph (bridges wear down
+    and are rebuilt here, never in the loaded scenario), the built towers
+    (with their soldiers), every bought soldier and engineer, the active
+    trips, the repair queue and jobs, the convoy, the budget, the scenario
+    coefficients, the clock with its agenda, the state, the rewards earned
+    and the log. It only stores data; every operation is delegated to
+    ``simulacion/funciones``.
     """
 
-    def __init__(self, maze, towers: list, convoy, alpha: float, beta: float,
-                 combat_interval: float, time_limit: float):
+    def __init__(self, maze, elevated, towers: list, convoy, budget, alpha: float, beta: float,
+                 combat_interval: float, time_limit: float,
+                 repairs: RepairSettings = RepairSettings()):
         """Create a confrontation in SETUP state (clock stopped at 0).
 
         Receives:
             maze: GraphGM where the convoy moves.
+            elevated: GraphGE of this confrontation (it has the base).
             towers: Tower list built from the plan (they never move).
             convoy: Convoy at the maze entry.
+            budget: Budget with the initial amount of the scenario.
             alpha: α >= 0 of the danger weight.
             beta: β >= 0 of the effective range.
             combat_interval: seconds between combat updates (> 0).
             time_limit: seconds until victory by resistance (> 0).
+            repairs: RepairSettings (rebuild time, crew size, engineer cost).
         Returns:
             None.
         Raises:
             TypeError / ValueError: if a coefficient is out of its domain.
         """
         self._maze = maze
+        self._elevated = elevated
         self._towers = list(towers)
         self._convoy = convoy
+        self._budget = budget
         self._alpha = validate_non_negative(alpha, "alpha")
         self._beta = validate_non_negative(beta, "beta")
         self._combat_interval = validate_positive(combat_interval, "combat_interval")
@@ -62,6 +81,15 @@ class Simulation:
         self._last_decision = None
         self._combat_index = 0
         self._soldier_counters = {}
+        self._soldiers = {}
+        self._trips = {}
+        self._trip_counter = 0
+        self._repairs = repairs
+        self._engineers = {}
+        self._repair_queue = queue()
+        self._jobs = {}
+        self._engineer_counter = 0
+        self._job_counter = 0
 
     # ----- queries -----
 
@@ -73,6 +101,118 @@ class Simulation:
             GraphGM: the maze.
         """
         return self._maze
+
+    def get_elevated(self):
+        """Return the elevated graph GE.
+
+        Receives: nothing.
+        Returns:
+            GraphGE: positions, paths and bridges of the soldiers.
+        """
+        return self._elevated
+
+    def get_budget(self):
+        """Return the budget of the confrontation.
+
+        Receives: nothing.
+        Returns:
+            Budget: available and reserved money.
+        """
+        return self._budget
+
+    def get_soldiers(self) -> list:
+        """Return every bought soldier.
+
+        Receives: nothing.
+        Returns:
+            list[Soldier]: in purchase order (at the base, at a position,
+            in transit or in a tower).
+        """
+        return list(self._soldiers.values())
+
+    def get_soldier_registry(self) -> dict:
+        """Return the bought soldiers by id.
+
+        Receives: nothing.
+        Returns:
+            dict[str, Soldier]: copy of the registry, for O(1) lookups.
+        """
+        return dict(self._soldiers)
+
+    def get_repair_settings(self) -> RepairSettings:
+        """Return the reconstruction rules of the scenario.
+
+        Receives: nothing.
+        Returns:
+            RepairSettings: rebuild time, crew size and engineer cost.
+        """
+        return self._repairs
+
+    def get_engineers(self) -> list:
+        """Return every bought engineer.
+
+        Receives: nothing.
+        Returns:
+            list[Engineer]: in purchase order.
+        """
+        return list(self._engineers.values())
+
+    def get_repair_queue(self):
+        """Return the FIFO queue of destroyed bridges waiting for a crew.
+
+        Receives: nothing.
+        Returns:
+            queue: the live queue (used by ``dispatch_repairs``).
+        """
+        return self._repair_queue
+
+    def get_queued_bridges(self) -> list:
+        """Return the bridges waiting for a crew, in order.
+
+        Receives: nothing.
+        Returns:
+            list[EdgeGE]: front of the queue first.
+        """
+        return list(self._repair_queue)
+
+    def get_jobs(self) -> list:
+        """Return the repairs in progress.
+
+        Receives: nothing.
+        Returns:
+            list[RepairJob]: travelling, repairing or returning, in order.
+        """
+        return list(self._jobs.values())
+
+    def find_job(self, job_id: str):
+        """Return a repair in progress by id.
+
+        Receives:
+            job_id: identifier of the job.
+        Returns:
+            Optional[RepairJob]: the job, or None if it finished.
+        """
+        return self._jobs.get(job_id)
+
+    def get_trips(self) -> list:
+        """Return the ground transports that have not finished.
+
+        Receives: nothing.
+        Returns:
+            list[Trip]: moving or stalled, in order of creation.
+        """
+        return list(self._trips.values())
+
+    def find_trip(self, trip_id: str):
+        """Return an active transport by id.
+
+        Receives:
+            trip_id: identifier of the transport.
+        Returns:
+            Optional[Trip]: the transport, or None if it finished or never
+            existed.
+        """
+        return self._trips.get(trip_id)
 
     def get_towers(self) -> list:
         """Return the built towers.
@@ -194,30 +334,57 @@ class Simulation:
 
     # ----- operations (delegated to funciones/) -----
 
-    def place_soldier(self, tower_id: str, soldier_type: SoldierType):
-        """Place a new soldier directly in a tower (only before starting).
+    def recruit_soldier(self, soldier_type: SoldierType):
+        """Buy a soldier, who appears at the base.
 
         Receives:
-            tower_id: tower that receives it.
-            soldier_type: specialty.
+            soldier_type: specialty to buy.
         Returns:
             Soldier: the new soldier.
         How it works:
-            Delegates to ``funciones.place_soldier``.
+            Delegates to ``funciones.recruit_soldier``.
         """
-        return place_soldier(self, tower_id, soldier_type)
+        return recruit_soldier(self, soldier_type)
 
-    def remove_soldier(self, soldier_id: str):
-        """Remove a soldier from its tower (only before starting).
+    def recruit_engineer(self):
+        """Buy an engineer, who appears at the base.
+
+        Receives: nothing.
+        Returns:
+            Engineer: the new engineer.
+        How it works:
+            Delegates to ``funciones.recruit_engineer``.
+        """
+        return recruit_engineer(self)
+
+    def order_transport(self, origin_id: str, destination_id: str, mode: TravelMode,
+                        soldier_ids: list):
+        """Send soldiers by ground from one GE position to another.
 
         Receives:
-            soldier_id: soldier to remove.
+            origin_id: position where the soldiers are.
+            destination_id: position where they go.
+            mode: FOOT (1 soldier) or MOTO (1 or 2).
+            soldier_ids: soldiers to move.
         Returns:
-            Soldier: the removed soldier.
+            Trip: the accepted transport.
         How it works:
-            Delegates to ``funciones.remove_soldier``.
+            Delegates to ``funciones.order_transport``.
         """
-        return remove_soldier(self, soldier_id)
+        return order_transport(self, origin_id, destination_id, mode, soldier_ids)
+
+    def retry_stalled_trips(self) -> list:
+        """Retry the transports stopped without a route.
+
+        Receives: nothing.
+        Returns:
+            list[Trip]: transports that found a route again.
+        How it works:
+            Delegates to ``funciones.retry_stalled_trips``. The bridge
+            reconstruction of point 8 will call it on every connectivity
+            change.
+        """
+        return retry_stalled_trips(self, self.get_time())
 
     def start(self) -> None:
         """Start the logical clock.
@@ -255,14 +422,112 @@ class Simulation:
         self._status = status
 
     def add_rewards(self, amount: int) -> None:
-        """Add earned rewards.
+        """Add earned rewards to the total and to the available budget.
 
         Receives:
             amount: reward of the destroyed machines.
         Returns:
             None.
+        How it works:
+            Every destroyed machine adds its reward once (point 10); the
+            total is also kept apart to show how much was earned.
         """
         self._rewards += amount
+        self._budget.earn(amount)
+
+    def register_soldier(self, soldier) -> None:
+        """Add a bought soldier to the registry.
+
+        Receives:
+            soldier: new Soldier.
+        Returns:
+            None.
+        Raises:
+            ValueError: if the id is already registered.
+        """
+        if soldier.get_id() in self._soldiers:
+            raise ValueError(f"soldier {soldier.get_id()} already exists")
+        self._soldiers[soldier.get_id()] = soldier
+
+    def register_trip(self, trip) -> None:
+        """Add an accepted transport.
+
+        Receives:
+            trip: new Trip.
+        Returns:
+            None.
+        """
+        self._trips[trip.get_id()] = trip
+
+    def drop_trip(self, trip_id: str) -> None:
+        """Forget a finished transport.
+
+        Receives:
+            trip_id: id of the completed transport.
+        Returns:
+            None.
+        """
+        self._trips.pop(trip_id, None)
+
+    def register_engineer(self, engineer) -> None:
+        """Add a bought engineer.
+
+        Receives:
+            engineer: new Engineer.
+        Returns:
+            None.
+        """
+        self._engineers[engineer.get_id()] = engineer
+
+    def next_engineer_id(self) -> str:
+        """Return a new engineer id.
+
+        Receives: nothing.
+        Returns:
+            str: ``engineer-<number>`` with zero padding.
+        """
+        self._engineer_counter += 1
+        return f"engineer-{self._engineer_counter:02d}"
+
+    def register_job(self, job) -> None:
+        """Add a repair in progress.
+
+        Receives:
+            job: new RepairJob.
+        Returns:
+            None.
+        """
+        self._jobs[job.get_id()] = job
+
+    def drop_job(self, job_id: str) -> None:
+        """Forget a finished repair (its crew is back at the base).
+
+        Receives:
+            job_id: id of the job.
+        Returns:
+            None.
+        """
+        self._jobs.pop(job_id, None)
+
+    def next_job_id(self) -> str:
+        """Return a new repair job id.
+
+        Receives: nothing.
+        Returns:
+            str: ``repair-<number>`` with zero padding.
+        """
+        self._job_counter += 1
+        return f"repair-{self._job_counter:02d}"
+
+    def next_trip_id(self) -> str:
+        """Return a new transport id.
+
+        Receives: nothing.
+        Returns:
+            str: ``trip-<number>`` with zero padding (``trip-01``).
+        """
+        self._trip_counter += 1
+        return f"trip-{self._trip_counter:02d}"
 
     def record(self, entry: LogEntry) -> None:
         """Append an entry to the log.
@@ -309,15 +574,6 @@ class Simulation:
         count = self._soldier_counters.get(soldier_type, 0) + 1
         self._soldier_counters[soldier_type] = count
         return f"{soldier_type.value}-{count:02d}"
-
-    def get_soldiers(self) -> list:
-        """Return every stationed soldier.
-
-        Receives: nothing.
-        Returns:
-            list[Soldier]: occupants of all the towers.
-        """
-        return [soldier for tower in self._towers for soldier in tower.get_occupants()]
 
     def require_status(self, *allowed: SimulationStatus) -> None:
         """Fail if the confrontation is not in one of the allowed states.

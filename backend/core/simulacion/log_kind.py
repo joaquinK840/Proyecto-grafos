@@ -11,6 +11,23 @@ class LogKind(Enum):
         ATTACK: a soldier attacked.
         UNIT_DESTROYED: a machine was destroyed (and its reward earned).
         FINISHED: the confrontation ended with a result.
+        SOLDIER_RECRUITED: a soldier was bought and appeared at the base.
+        TRANSPORT_ORDERED: a ground transport was accepted (route, mode, ETA).
+        TRANSPORT_REROUTED: a transport changed its route at a vertex
+            because an edge stopped being available.
+        TRANSPORT_STALLED: a transport stopped at a vertex without a route.
+        TRANSPORT_RESUMED: a stopped transport found a route again.
+        TRANSPORT_COMPLETED: a transport reached its destination.
+        ENGINEER_RECRUITED: an engineer was bought and appeared at the base.
+        BRIDGE_DESTROYED: a motorcycle finished crossing a bridge and its
+            resistance reached zero (point 8); the bridge joins the repair
+            queue.
+        REPAIR_WAITING: bridges are queued but there are not enough
+            engineers at the base (or none can be reached on foot).
+        REPAIR_DISPATCHED: a crew left the base towards a destroyed bridge.
+        REPAIR_STARTED: the crew reached the bridge and started working.
+        BRIDGE_REBUILT: the bridge got its maximum resistance back.
+        ENGINEERS_RETURNED: a crew is back at the base and available.
     """
 
     SIMULATION_STARTED = "simulation_started"
@@ -19,3 +36,16 @@ class LogKind(Enum):
     ATTACK = "attack"
     UNIT_DESTROYED = "unit_destroyed"
     FINISHED = "finished"
+    SOLDIER_RECRUITED = "soldier_recruited"
+    TRANSPORT_ORDERED = "transport_ordered"
+    TRANSPORT_REROUTED = "transport_rerouted"
+    TRANSPORT_STALLED = "transport_stalled"
+    TRANSPORT_RESUMED = "transport_resumed"
+    TRANSPORT_COMPLETED = "transport_completed"
+    ENGINEER_RECRUITED = "engineer_recruited"
+    BRIDGE_DESTROYED = "bridge_destroyed"
+    REPAIR_WAITING = "repair_waiting"
+    REPAIR_DISPATCHED = "repair_dispatched"
+    REPAIR_STARTED = "repair_started"
+    BRIDGE_REBUILT = "bridge_rebuilt"
+    ENGINEERS_RETURNED = "engineers_returned"

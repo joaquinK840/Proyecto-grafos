@@ -34,7 +34,7 @@ def station(tower: Tower, soldier_id: str, soldier_type: SoldierType, time: floa
     Returns:
         Soldier: the stationed soldier.
     """
-    soldier = Soldier(soldier_id, soldier_type)
+    soldier = Soldier(soldier_id, soldier_type, "B")
     tower.arrive(soldier, time)
     return soldier
 

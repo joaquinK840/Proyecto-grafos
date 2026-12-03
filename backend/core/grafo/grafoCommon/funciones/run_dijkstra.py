@@ -13,9 +13,13 @@ def run_dijkstra(origin, weight: Callable, destination=None) -> tuple[dict, dict
 
     Receives:
         origin: start vertex (stored in the graph).
-        weight: function edge -> non-negative cost. Passing the function
-            keeps the algorithm reusable: t(e) = l/v in GM, the danger
-            weight w(e) = t(e) + alpha * P(e), or foot/motorcycle times in GE.
+        weight: function edge -> non-negative cost, or None when the edge
+            cannot be used with that weight (for example a GE edge that does
+            not allow the chosen transport mode); such edges are skipped,
+            the same convention as the minimum spanning tree. Passing the
+            function keeps the algorithm reusable: t(e) = l/v in GM, the
+            danger weight w(e) = t(e) + alpha * P(e), or foot/motorcycle
+            times in GE.
         destination: optional target vertex. When given, the search stops as
             soon as it is settled (its cost is then final).
     Returns:
@@ -49,6 +53,8 @@ def run_dijkstra(origin, weight: Callable, destination=None) -> tuple[dict, dict
             break
         for edge, neighbor in get_available_neighbors(current):
             edge_cost = weight(edge)
+            if edge_cost is None:
+                continue
             if edge_cost < 0:
                 raise ValueError(f"edge {edge.get_id()} has a negative cost")
             next_cost = current_cost + edge_cost

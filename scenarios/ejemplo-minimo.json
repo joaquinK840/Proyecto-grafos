@@ -62,7 +62,8 @@
     "danger_alpha": 0,
     "height_beta": 0,
     "bridge_rebuild_time": 10,
-    "bridge_rebuild_people": 1,
+    "bridge_rebuild_people": 2,
+    "engineer_cost": 100,
     "initial_budget": 1000,
     "time_limit": 300,
     "combat_interval": 0.1
