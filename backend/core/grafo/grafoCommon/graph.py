@@ -10,6 +10,7 @@ if __package__.startswith("backend."):
     from .funciones.breadth_first import breadth_first
     from .funciones.depth_first import depth_first
     from .funciones.shortest_path import shortest_path
+    from .funciones.clone_graph import clone_graph
 else:
     from core.vertice.verticeCommon.vertexMain import VertexMain
     from core.arista.aristaCommon.edgeMain import EdgeMain
@@ -20,6 +21,7 @@ else:
     from core.grafo.grafoCommon.funciones.breadth_first import breadth_first
     from core.grafo.grafoCommon.funciones.depth_first import depth_first
     from core.grafo.grafoCommon.funciones.shortest_path import shortest_path
+    from core.grafo.grafoCommon.funciones.clone_graph import clone_graph
 
 
 class Graph:
@@ -165,6 +167,17 @@ class Graph:
             Delegates to ``funciones.shortest_path``.
         """
         return shortest_path(self.get_vertex(origin_id), self.get_vertex(destination_id), weight)
+
+    def clone(self) -> "Graph":
+        """Return an independent copy of the graph.
+
+        Receives: nothing.
+        Returns:
+            Graph: same class and data, sharing no object with this one.
+        How it works:
+            Delegates to ``funciones.clone_graph``.
+        """
+        return clone_graph(self)
 
     def validate(self) -> None:
         """Check the invariants of the whole graph.

@@ -16,12 +16,13 @@ else:
     from core.simulacion.funciones.finish_simulation import finish_simulation
 
 
-def handle_combat_tick(simulation, time: float) -> None:
+def handle_combat_tick(simulation, event: ScheduledEvent) -> None:
     """Process one combat update of the logical clock.
 
     Receives:
         simulation: running Simulation.
-        time: instant of the update.
+        event: the COMBAT_TICK taken from the agenda (its time is the
+            instant of the update).
     Returns:
         None.
     How it works:
@@ -32,6 +33,7 @@ def handle_combat_tick(simulation, time: float) -> None:
         3. If no machine is left alive, the confrontation ends with victory
            by elimination; otherwise the next update is scheduled.
     """
+    time = event.time
     convoy = simulation.get_convoy()
     units = convoy.get_units()
     rewards = {unit.get_id(): unit.get_stats().reward for unit in units}

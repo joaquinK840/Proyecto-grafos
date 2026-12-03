@@ -31,8 +31,10 @@ interface GraphCanvasProps {
  * `size` and `dimmed` fields of the scene (CSS classes), so the same
  * component draws GE, GM, the spanning tree and the tower planning.
  *
- * @param props.nodes Vertices (with optional sublabel and badge).
- * @param props.links Edges (with tone and emphasis).
+ * @param props.nodes Vertices (with optional sublabel, badge and sprite
+ *        `icon`, drawn over the circle and slightly larger than it).
+ * @param props.links Edges (with tone and emphasis); a `pinLabel` edge
+ *        always shows its label, in alert color when unavailable.
  * @param props.circles Circles in scenario units (surveillance radii).
  * @param props.selectedId Node drawn as selected.
  * @param props.showLabels Whether to draw the edge labels.
@@ -114,9 +116,9 @@ export function GraphCanvas({
                   >
                     <title>{link.label ? `${link.id}: ${link.label}` : link.id}</title>
                   </line>
-                  {showLabels && link.label && link.emphasis !== "dimmed" && (
+                  {link.label && (link.pinLabel || (showLabels && link.emphasis !== "dimmed")) && (
                     <text
-                      className="graph-link-label"
+                      className={`graph-link-label ${link.pinLabel && !link.available ? "is-alert" : ""}`}
                       x={(from.x + to.x) / 2}
                       y={(from.y + to.y) / 2 - 6}
                       textAnchor="middle"
@@ -149,6 +151,17 @@ export function GraphCanvas({
                 >
                   <title>{node.tooltip}</title>
                   <circle r={radius} />
+                  {node.icon && (
+                    <image
+                      className="graph-node-icon"
+                      href={node.icon}
+                      x={-radius * 1.6}
+                      y={-radius * 1.6}
+                      width={radius * 3.2}
+                      height={radius * 3.2}
+                      preserveAspectRatio="xMidYMid meet"
+                    />
+                  )}
                   <text className="graph-node-label" y={radius + 12}>
                     {node.label}
                   </text>

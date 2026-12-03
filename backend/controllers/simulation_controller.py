@@ -2,13 +2,15 @@ from fastapi import APIRouter, status
 
 if __package__.startswith("backend."):
     from ..schemas.advance_schema import AdvanceRequest
-    from ..schemas.place_soldier_schema import PlaceSoldierRequest
+    from ..schemas.recruit_soldier_schema import RecruitSoldierRequest
     from ..schemas.simulation_state_schema import SimulationStateResponse
+    from ..schemas.transport_order_schema import TransportOrderRequest
     from ..service.simulation.simulation import simulation_service
 else:
     from schemas.advance_schema import AdvanceRequest
-    from schemas.place_soldier_schema import PlaceSoldierRequest
+    from schemas.recruit_soldier_schema import RecruitSoldierRequest
     from schemas.simulation_state_schema import SimulationStateResponse
+    from schemas.transport_order_schema import TransportOrderRequest
     from service.simulation.simulation import simulation_service
 
 
@@ -38,28 +40,50 @@ def get_simulation():
 
 
 @router.post("/soldiers", response_model=SimulationStateResponse)
-def place_soldier(payload: PlaceSoldierRequest):
-    """Place a soldier in a tower before starting (provisional, free).
+def recruit_soldier(payload: RecruitSoldierRequest):
+    """Buy a soldier with the budget; it appears at the base.
 
     Receives:
-        payload: tower id and soldier type (request body).
+        payload: soldier type (request body).
     Returns:
-        SimulationStateResponse: updated state.
+        SimulationStateResponse: updated state with the purchase in
+        ``new_log`` (409 if the budget is not enough or the confrontation
+        ended).
     """
-    simulation = simulation_service.place_soldier(payload.tower_id, payload.soldier_type)
-    return SimulationStateResponse.from_entity(simulation)
+    simulation, new_entries = simulation_service.recruit(payload.soldier_type)
+    return SimulationStateResponse.from_entity(simulation, new_entries)
 
 
-@router.delete("/soldiers/{soldier_id}", response_model=SimulationStateResponse)
-def remove_soldier(soldier_id: str):
-    """Remove a soldier before starting.
+@router.post("/engineers", response_model=SimulationStateResponse)
+def recruit_engineer():
+    """Buy an engineer with the budget; it appears at the base and joins the
+    automatic repair queue of destroyed bridges.
+
+    Receives: nothing.
+    Returns:
+        SimulationStateResponse: updated state with the purchase (and a crew
+        dispatch, if a bridge was waiting) in ``new_log`` (409 if the budget
+        is not enough or the confrontation ended).
+    """
+    simulation, new_entries = simulation_service.recruit_engineer()
+    return SimulationStateResponse.from_entity(simulation, new_entries)
+
+
+@router.post("/transports", response_model=SimulationStateResponse)
+def order_transport(payload: TransportOrderRequest):
+    """Order a ground transport of soldiers (point 7).
 
     Receives:
-        soldier_id: soldier to remove (URL path).
+        payload: origin, destination, mode and soldiers (request body).
     Returns:
-        SimulationStateResponse: updated state.
+        SimulationStateResponse: updated state with the order in ``new_log``
+        (409 with the reason if a check fails; the state is not modified
+        then).
     """
-    return SimulationStateResponse.from_entity(simulation_service.remove_soldier(soldier_id))
+    simulation, new_entries = simulation_service.order_transport(
+        payload.origin_id, payload.destination_id, payload.mode, payload.soldier_ids,
+    )
+    return SimulationStateResponse.from_entity(simulation, new_entries)
 
 
 @router.post("/start", response_model=SimulationStateResponse)

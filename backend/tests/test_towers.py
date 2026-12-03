@@ -22,7 +22,7 @@ SCENARIOS_DIR = pathlib.Path(__file__).resolve().parents[2] / "scenarios"
 
 def infantry(soldier_id: str) -> Soldier:
     """Create an infantry soldier at the base."""
-    return Soldier(soldier_id, SoldierType.INFANTRY)
+    return Soldier(soldier_id, SoldierType.INFANTRY, "B")
 
 
 class TowerCapacityTests(unittest.TestCase):

@@ -3,22 +3,18 @@ from fastapi.responses import JSONResponse
 
 if __package__.startswith("backend."):
     from ..core.grafo.grafoCommon.graph_errors import VertexNotFoundError
-    from ..core.simulacion.simulation_errors import (
-        SimulationStateError,
-        SoldierNotFoundError,
-        TowerNotFoundError,
-    )
+    from ..core.presupuesto.budget_errors import InsufficientBudgetError
+    from ..core.simulacion.simulation_errors import SimulationStateError
     from ..core.torre.tower_errors import TowerCapacityError
+    from ..core.traslado.transport_errors import TransportRejectedError
     from ..domain.scenario_errors import ScenarioNotLoadedError, ScenarioValidationError
     from ..domain.simulation_errors import SimulationNotCreatedError
 else:
     from core.grafo.grafoCommon.graph_errors import VertexNotFoundError
-    from core.simulacion.simulation_errors import (
-        SimulationStateError,
-        SoldierNotFoundError,
-        TowerNotFoundError,
-    )
+    from core.presupuesto.budget_errors import InsufficientBudgetError
+    from core.simulacion.simulation_errors import SimulationStateError
     from core.torre.tower_errors import TowerCapacityError
+    from core.traslado.transport_errors import TransportRejectedError
     from domain.scenario_errors import ScenarioNotLoadedError, ScenarioValidationError
     from domain.simulation_errors import SimulationNotCreatedError
 
@@ -31,8 +27,8 @@ _STATUS_BY_ERROR = {
     SimulationNotCreatedError: status.HTTP_409_CONFLICT,
     SimulationStateError: status.HTTP_409_CONFLICT,
     TowerCapacityError: status.HTTP_409_CONFLICT,
-    TowerNotFoundError: status.HTTP_404_NOT_FOUND,
-    SoldierNotFoundError: status.HTTP_404_NOT_FOUND,
+    InsufficientBudgetError: status.HTTP_409_CONFLICT,
+    TransportRejectedError: status.HTTP_409_CONFLICT,
 }
 
 

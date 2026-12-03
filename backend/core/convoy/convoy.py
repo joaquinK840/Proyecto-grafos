@@ -2,12 +2,12 @@ from typing import Optional
 
 if __package__.startswith("backend."):
     from .convoy_status import ConvoyStatus
-    from .funciones.interpolate_position import interpolate_position
+    from ...utils.geometry import point_along_segment
     from ...utils.number_validator import validate_non_negative
     from ...utils.tolerances import TIME_TOLERANCE
 else:
     from core.convoy.convoy_status import ConvoyStatus
-    from core.convoy.funciones.interpolate_position import interpolate_position
+    from utils.geometry import point_along_segment
     from utils.number_validator import validate_non_negative
     from utils.tolerances import TIME_TOLERANCE
 
@@ -191,7 +191,7 @@ class Convoy:
         """
         if self._status is ConvoyStatus.AT_VERTEX:
             return self._current.get_coordinates()
-        return interpolate_position(
+        return point_along_segment(
             self._current.get_coordinates(),
             self._target.get_coordinates(),
             self._departure,

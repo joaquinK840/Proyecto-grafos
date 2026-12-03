@@ -23,33 +23,36 @@ class Soldier:
     fixed characteristics of its specialty come from ``SOLDIER_CATALOG``
     (``SoldierStats``), which is shared and never modified.
 
-    State:
-        status: AT_BASE, IN_TRANSIT or IN_TOWER.
+    State (one location at a time, point 11):
+        status: AT_BASE, AT_POSITION, IN_TRANSIT or IN_TOWER.
+        location_id: GE vertex where it stands (base, position or tower);
+            None while it is in transit (the transport knows where it is).
         tower_id: tower where it is stationed (None otherwise).
         arrived_at: time it arrived at its tower.
         next_attack_at: earliest time of its next attack (None until it
             attacks for the first time).
     """
 
-    def __init__(self, soldier_id: str, soldier_type: SoldierType):
+    def __init__(self, soldier_id: str, soldier_type: SoldierType, base_id: str):
         """Create a soldier at the base.
 
         Receives:
             soldier_id: unique, immutable identifier.
             soldier_type: SoldierType of the soldier.
+            base_id: id of the GE base, where every bought soldier appears.
         Returns:
             None.
         How it works:
-            Validates the identifier, looks up the stats of its specialty
-            and starts it AT_BASE (point 7: bought soldiers appear at the
-            base).
+            Validates the identifiers, looks up the stats of its specialty
+            and starts it AT_BASE located at the base (point 7).
         Raises:
-            TypeError / ValueError: if the identifier or type are invalid.
+            TypeError / ValueError: if the identifiers or type are invalid.
         """
         self._id = validate_identifier(soldier_id, "soldier_id")
         self._stats = get_soldier_stats(soldier_type)
         self._type = soldier_type
         self._status = SoldierStatus.AT_BASE
+        self._location_id: Optional[str] = validate_identifier(base_id, "base_id")
         self._tower_id: Optional[str] = None
         self._arrived_at: Optional[float] = None
         self._next_attack_at: Optional[float] = None
@@ -89,6 +92,25 @@ class Soldier:
             SoldierStatus: current state.
         """
         return self._status
+
+    def get_location_id(self) -> Optional[str]:
+        """Return the GE vertex where the soldier stands.
+
+        Receives: nothing.
+        Returns:
+            Optional[str]: base, position or tower id; None in transit.
+        """
+        return self._location_id
+
+    def is_available(self) -> bool:
+        """Tell whether the soldier can be given a transport order.
+
+        Receives: nothing.
+        Returns:
+            bool: True unless it is already in transit (point 7: the
+            availability of the soldiers is checked before accepting).
+        """
+        return self._status is not SoldierStatus.IN_TRANSIT
 
     def get_tower_id(self) -> Optional[str]:
         """Return the tower where it is stationed.
@@ -136,6 +158,7 @@ class Soldier:
         if self._status is SoldierStatus.IN_TOWER:
             raise ValueError(f"soldier {self._id} is already in tower {self._tower_id}")
         self._status = SoldierStatus.IN_TOWER
+        self._location_id = tower_id
         self._tower_id = tower_id
         self._arrived_at = arrival
         self._next_attack_at = None
@@ -147,16 +170,55 @@ class Soldier:
         Returns:
             None.
         How it works:
-            Sets IN_TRANSIT and clears the tower data and the cooldown.
+            Sets IN_TRANSIT and clears the location, the tower data and the
+            cooldown. Called by ``Tower.leave`` so tower and soldier agree.
         Raises:
             ValueError: if it is not in a tower.
         """
         if self._status is not SoldierStatus.IN_TOWER:
             raise ValueError(f"soldier {self._id} is not in a tower")
         self._status = SoldierStatus.IN_TRANSIT
+        self._location_id = None
         self._tower_id = None
         self._arrived_at = None
         self._next_attack_at = None
+
+    def depart(self) -> None:
+        """Start a transport from the base or from a position.
+
+        Receives: nothing.
+        Returns:
+            None.
+        How it works:
+            Sets IN_TRANSIT and clears the location. A soldier inside a tower
+            must leave through ``Tower.leave`` instead, so the tower frees
+            its place at the same time.
+        Raises:
+            ValueError: if it is in a tower or already in transit.
+        """
+        if self._status not in (SoldierStatus.AT_BASE, SoldierStatus.AT_POSITION):
+            raise ValueError(f"soldier {self._id} cannot depart from state {self._status.value}")
+        self._status = SoldierStatus.IN_TRANSIT
+        self._location_id = None
+
+    def stand_at(self, vertex_id: str, is_base: bool) -> None:
+        """Finish a transport at a GE vertex that is not a built tower.
+
+        Receives:
+            vertex_id: vertex where it stops.
+            is_base: True if that vertex is the base.
+        Returns:
+            None.
+        How it works:
+            Sets AT_BASE or AT_POSITION and remembers the vertex, so it can
+            receive a new order from there later.
+        Raises:
+            ValueError: if it was not in transit.
+        """
+        if self._status is not SoldierStatus.IN_TRANSIT:
+            raise ValueError(f"soldier {self._id} is not in transit")
+        self._status = SoldierStatus.AT_BASE if is_base else SoldierStatus.AT_POSITION
+        self._location_id = validate_identifier(vertex_id, "vertex_id")
 
     def can_attack(self, now: float) -> bool:
         """Tell whether it may attack at a combat update.

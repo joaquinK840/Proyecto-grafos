@@ -84,3 +84,16 @@ class queue:
             int: amount of items.
         """
         return self._items.size()
+
+    def __iter__(self):
+        """Iterate the items from front to back without removing them.
+
+        Receives: nothing.
+        Returns:
+            Iterator over the items in FIFO order.
+        How it works:
+            Delegates to the linked list iteration, O(n) for the whole walk.
+            Used to show what is still pending (for example, the remaining
+            edges of a soldier transport).
+        """
+        return iter(self._items)

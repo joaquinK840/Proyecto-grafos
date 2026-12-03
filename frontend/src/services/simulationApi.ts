@@ -1,5 +1,13 @@
-import type { SimulationState, SoldierType } from "../types/simulation";
+import type { SimulationState, SoldierType, TravelMode } from "../types/simulation";
 import { ApiError, request } from "./httpClient";
+
+/** A ground transport order as the interface builds it. */
+export interface TransportOrder {
+  originId: string;
+  destinationId: string;
+  mode: TravelMode;
+  soldierIds: string[];
+}
 
 /** HTTP calls for the confrontation driven by the logical clock. */
 export const simulationApi = {
@@ -21,25 +29,37 @@ export const simulationApi = {
   },
 
   /**
-   * Place a soldier in a tower before starting (provisional and free).
+   * Buy a soldier with the budget; it appears at the base.
    *
-   * @param towerId Built tower.
    * @param soldierType Specialty.
    */
-  placeSoldier: (towerId: string, soldierType: SoldierType) =>
+  recruit: (soldierType: SoldierType) =>
     request<SimulationState>("/simulation/soldiers", {
       method: "POST",
-      body: JSON.stringify({ tower_id: towerId, soldier_type: soldierType }),
+      body: JSON.stringify({ soldier_type: soldierType }),
     }),
 
   /**
-   * Remove a soldier before starting.
-   *
-   * @param soldierId Soldier to remove.
+   * Buy an engineer; it appears at the base and joins the automatic repair
+   * queue of destroyed bridges.
    */
-  removeSoldier: (soldierId: string) =>
-    request<SimulationState>(`/simulation/soldiers/${encodeURIComponent(soldierId)}`, {
-      method: "DELETE",
+  recruitEngineer: () => request<SimulationState>("/simulation/engineers", { method: "POST" }),
+
+  /**
+   * Order a ground transport (point 7). A rejected order answers 409 with
+   * the reason and does not change the state.
+   *
+   * @param order Origin, destination, mode and soldiers to move.
+   */
+  orderTransport: (order: TransportOrder) =>
+    request<SimulationState>("/simulation/transports", {
+      method: "POST",
+      body: JSON.stringify({
+        origin_id: order.originId,
+        destination_id: order.destinationId,
+        mode: order.mode,
+        soldier_ids: order.soldierIds,
+      }),
     }),
 
   /** Start the logical clock. */

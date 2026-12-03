@@ -6,15 +6,13 @@ else:
     from core.tropa.soldier_type import SoldierType
 
 
-class PlaceSoldierRequest(BaseModel):
-    """Body to place a soldier in a tower before starting (provisional, free).
+class RecruitSoldierRequest(BaseModel):
+    """Body to buy a soldier (it appears at the base).
 
     Attributes:
-        tower_id: built tower that receives it.
-        soldier_type: infantry, sniper or artillery.
+        soldier_type: "infantry", "sniper" or "artillery".
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    tower_id: str
     soldier_type: SoldierType

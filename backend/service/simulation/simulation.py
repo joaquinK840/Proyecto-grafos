@@ -1,4 +1,5 @@
 if __package__.startswith("backend."):
+    from ...core.arista.GE.travel_mode import TravelMode
     from ...core.simulacion.simulation import Simulation
     from ...core.tropa.soldier_type import SoldierType
     from ...repository.scenario_repository import ScenarioRepository, scenario_repository
@@ -6,10 +7,12 @@ if __package__.startswith("backend."):
     from ..elevated_graph.funciones.plan_towers import plan_towers
     from .funciones.advance_simulation import advance_simulation
     from .funciones.create_simulation import create_simulation
-    from .funciones.place_soldier import place_soldier
-    from .funciones.remove_soldier import remove_soldier
+    from .funciones.order_transport import order_transport
+    from .funciones.recruit_engineer import recruit_engineer
+    from .funciones.recruit_soldier import recruit_soldier
     from .funciones.start_simulation import start_simulation
 else:
+    from core.arista.GE.travel_mode import TravelMode
     from core.simulacion.simulation import Simulation
     from core.tropa.soldier_type import SoldierType
     from repository.scenario_repository import ScenarioRepository, scenario_repository
@@ -17,8 +20,9 @@ else:
     from service.elevated_graph.funciones.plan_towers import plan_towers
     from service.simulation.funciones.advance_simulation import advance_simulation
     from service.simulation.funciones.create_simulation import create_simulation
-    from service.simulation.funciones.place_soldier import place_soldier
-    from service.simulation.funciones.remove_soldier import remove_soldier
+    from service.simulation.funciones.order_transport import order_transport
+    from service.simulation.funciones.recruit_engineer import recruit_engineer
+    from service.simulation.funciones.recruit_soldier import recruit_soldier
     from service.simulation.funciones.start_simulation import start_simulation
 
 
@@ -49,13 +53,16 @@ class SimulationService:
         Returns:
             Simulation: new confrontation in SETUP.
         How it works:
-            Reuses ``service/elevated_graph/funciones/plan_towers`` for the
-            towers and ``create_simulation`` for the rest, then stores it.
+            Gives the confrontation its own copy of GE (bridges change
+            during the game, the loaded scenario must not), plans the towers
+            on that copy with ``service/elevated_graph/funciones/plan_towers``
+            and builds the rest with ``create_simulation``, then stores it.
         Raises:
             ScenarioNotLoadedError: if no scenario was loaded.
         """
         scenario = self._scenarios.get_current()
-        simulation = create_simulation(scenario, plan_towers(scenario))
+        elevated = scenario.get_ge().clone()
+        simulation = create_simulation(scenario, plan_towers(scenario, elevated), elevated)
         self._simulations.save(simulation, scenario)
         return simulation
 
@@ -72,26 +79,41 @@ class SimulationService:
         """
         return self._simulations.get_current(self._scenarios.get_current())
 
-    def place_soldier(self, tower_id: str, soldier_type: SoldierType) -> Simulation:
-        """Place a soldier in a tower (provisional, free, only before starting).
+    def recruit(self, soldier_type: SoldierType) -> tuple:
+        """Buy a soldier, who appears at the base.
 
         Receives:
-            tower_id: built tower.
-            soldier_type: specialty.
+            soldier_type: specialty to buy.
         Returns:
-            Simulation: updated confrontation.
+            tuple[Simulation, list[LogEntry]]: updated confrontation and the
+            entries produced by the purchase.
         """
-        return place_soldier(self.get(), tower_id, soldier_type)
+        return recruit_soldier(self.get(), soldier_type)
 
-    def remove_soldier(self, soldier_id: str) -> Simulation:
-        """Remove a soldier before starting.
+    def recruit_engineer(self) -> tuple:
+        """Buy an engineer, who appears at the base.
+
+        Receives: nothing.
+        Returns:
+            tuple[Simulation, list[LogEntry]]: updated confrontation and the
+            entries produced (the purchase and, maybe, a crew dispatch).
+        """
+        return recruit_engineer(self.get())
+
+    def order_transport(self, origin_id: str, destination_id: str, mode: TravelMode,
+                        soldier_ids: list) -> tuple:
+        """Send soldiers by ground between two GE positions.
 
         Receives:
-            soldier_id: soldier to remove.
+            origin_id: position where the soldiers are.
+            destination_id: position where they go.
+            mode: FOOT or MOTO.
+            soldier_ids: soldiers to move.
         Returns:
-            Simulation: updated confrontation.
+            tuple[Simulation, list[LogEntry]]: updated confrontation and the
+            entries produced by the order.
         """
-        return remove_soldier(self.get(), soldier_id)
+        return order_transport(self.get(), origin_id, destination_id, mode, soldier_ids)
 
     def start(self) -> Simulation:
         """Start the logical clock.

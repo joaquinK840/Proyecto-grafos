@@ -15,7 +15,10 @@ export type NodeTone =
   | "entry"
   | "exit"
   | "intersection"
-  | "convoy";
+  | "convoy"
+  | "troop"
+  | "troop-stalled"
+  | "crew";
 
 /** Visual category of an edge. */
 export type LinkTone = "path" | "bridge" | "corridor";
@@ -25,9 +28,19 @@ export type LinkTone = "path" | "bridge" | "corridor";
  * - `highlight`: part of a route or of the spanning tree.
  * - `covered` / `uncovered`: corridor watched or not by a tower.
  * - `focus`: related to the element the user selected.
+ * - `march` / `march-route`: edge a ground transport is crossing / rest of
+ *   its route (point 7), so soldiers and convoy routes never look alike.
  * - `dimmed`: context only, drawn faded.
  */
-export type LinkEmphasis = "none" | "highlight" | "covered" | "uncovered" | "focus" | "dimmed";
+export type LinkEmphasis =
+  | "none"
+  | "highlight"
+  | "covered"
+  | "uncovered"
+  | "focus"
+  | "march"
+  | "march-route"
+  | "dimmed";
 
 /** Node radius preset. */
 export type NodeSize = "small" | "normal" | "large";
@@ -47,6 +60,8 @@ export interface CanvasNode {
   sublabel?: string;
   /** Optional small badge (traversal or tower order). */
   badge?: string | number;
+  /** Optional sprite URL drawn over the node (soldiers, convoy). */
+  icon?: string;
   dimmed?: boolean;
   size?: NodeSize;
 }
@@ -61,6 +76,8 @@ export interface CanvasLink {
   label: string;
   available: boolean;
   emphasis: LinkEmphasis;
+  /** Draw the label even when edge labels are hidden (bridge resistance). */
+  pinLabel?: boolean;
 }
 
 /** A circle in scenario units (for example a surveillance radius). */

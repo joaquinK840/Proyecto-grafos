@@ -61,7 +61,8 @@ class LogicalClock:
         """
         if event.time < self._now - TIME_TOLERANCE:
             raise ValueError(f"cannot schedule an event in the past ({event.time} < {self._now})")
-        stored = ScheduledEvent(time=round(event.time, _TIME_DECIMALS), kind=event.kind)
+        stored = ScheduledEvent(time=round(event.time, _TIME_DECIMALS), kind=event.kind,
+                                subject_id=event.subject_id)
         self._agenda.push((stored.time, stored.kind.priority), stored)
         return stored
 

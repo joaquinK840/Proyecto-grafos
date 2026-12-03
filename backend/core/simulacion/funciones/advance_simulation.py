@@ -4,6 +4,8 @@ if __package__.startswith("backend."):
     from .handle_combat_tick import handle_combat_tick
     from .handle_convoy_arrival import handle_convoy_arrival
     from .handle_time_limit import handle_time_limit
+    from .handle_troop_arrival import handle_troop_arrival
+    from .handle_bridge_rebuilt import handle_bridge_rebuilt
     from ....utils.number_validator import validate_positive
 else:
     from core.simulacion.event_kind import EventKind
@@ -11,12 +13,17 @@ else:
     from core.simulacion.funciones.handle_combat_tick import handle_combat_tick
     from core.simulacion.funciones.handle_convoy_arrival import handle_convoy_arrival
     from core.simulacion.funciones.handle_time_limit import handle_time_limit
+    from core.simulacion.funciones.handle_troop_arrival import handle_troop_arrival
+    from core.simulacion.funciones.handle_bridge_rebuilt import handle_bridge_rebuilt
     from utils.number_validator import validate_positive
 
 
-# Event kind -> handler. A new process (transport, bridges...) is a new row.
+# Event kind -> handler(simulation, event). A new process (flights...) is a
+# new row.
 _HANDLERS = {
     EventKind.COMBAT_TICK: handle_combat_tick,
+    EventKind.BRIDGE_REBUILT: handle_bridge_rebuilt,
+    EventKind.TROOP_ARRIVAL: handle_troop_arrival,
     EventKind.CONVOY_ARRIVAL: handle_convoy_arrival,
     EventKind.TIME_LIMIT: handle_time_limit,
 }
@@ -50,7 +57,7 @@ def advance_simulation(simulation, seconds: float) -> list:
 
     while simulation.get_status() is SimulationStatus.RUNNING and clock.has_due(target):
         event = clock.pop_next()
-        _HANDLERS[event.kind](simulation, event.time)
+        _HANDLERS[event.kind](simulation, event)
 
     if simulation.get_status() is SimulationStatus.RUNNING:
         clock.advance_to(target)

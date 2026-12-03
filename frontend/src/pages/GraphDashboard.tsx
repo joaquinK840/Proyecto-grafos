@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { FileJson, LoaderCircle, Mountain, Route, Timer } from "lucide-react";
-import { ScenarioLoader } from "../components/forms/ScenarioLoader";
+import { ScenarioLoadButton } from "../components/forms/ScenarioLoadButton";
 import { TraversalPanel } from "../components/graph/TraversalPanel";
 import { ViewSelector } from "../components/graph/ViewSelector";
 import { TowerMethodNote } from "../components/towers/TowerMethodNote";
@@ -29,8 +29,11 @@ interface TraversalState {
  * planning and simulate the confrontation.
  *
  * It only composes: data comes from the hooks, drawing and interaction from
- * the workspaces. Local state: active view, selected vertex (shared by the
- * GE/GM views) and the last traversal.
+ * the workspaces. The view tabs and the "load scenario" button share one row.
+ * The simulation workspace lays out its own side column (it owns the
+ * simulation state); the other views use the page side column.
+ * Local state: active view, selected vertex (GE/GM), last traversal and the
+ * error of the last scenario load.
  */
 export function GraphDashboard() {
   const scenario = useScenario();
@@ -39,6 +42,7 @@ export function GraphDashboard() {
   const [view, setView] = useState<DashboardView>("ge");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [traversal, setTraversal] = useState<TraversalState | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   const error = scenario.error ?? graphsError;
   const isLoading = scenario.isLoading || graphsLoading;
@@ -67,6 +71,65 @@ export function GraphDashboard() {
     setSelectedId(null);
     setTraversal(null);
   }
+
+  /**
+   * Content of the side column for the views that use the page layout.
+   *
+   * @returns Traversal panel (GE/GM), method note (towers) or nothing.
+   */
+  function sideColumn(): ReactNode {
+    if (graphKind && graphs) {
+      return (
+        <Panel
+          title="Exploración"
+          description={`Recorridos sobre ${graphKind === "ge" ? "GE" : "GM"} desde una posición inicial.`}
+        >
+          <TraversalPanel
+            key={graphKind}
+            kind={graphKind}
+            vertexIds={graphs[graphKind].vertices.map((vertex) => vertex.id)}
+            visitOrder={visitOrder}
+            onResult={(order) => setTraversal(order ? { kind: graphKind, visitOrder: order } : null)}
+          />
+        </Panel>
+      );
+    }
+    return view === "towers" ? <TowerMethodNote /> : null;
+  }
+
+  /**
+   * Main content of the active view.
+   *
+   * @returns The workspace of the view, or a placeholder without scenario.
+   */
+  function mainContent(): ReactNode {
+    if (!summary || !graphs) {
+      return (
+        <Panel title="Sin datos" description="Carga un escenario para visualizar los grafos.">
+          <EmptyState
+            icon={isLoading ? <LoaderCircle size={34} className="animate-spin" /> : <FileJson size={34} />}
+            title={isLoading ? "Cargando…" : "Todavía no hay escenario"}
+            description="Pulsa «Cargar escenario» y elige un archivo JSON para construir GE y GM."
+          />
+        </Panel>
+      );
+    }
+    if (view === "towers") return <TowerPlanWorkspace key={summary.name} graphs={graphs} summary={summary} />;
+    if (!graphKind) return null;
+    return (
+      <GraphWorkspace
+        key={graphKind}
+        kind={graphKind}
+        graphs={graphs}
+        summary={summary}
+        selectedId={selectedId}
+        onSelect={setSelectedId}
+        visitOrder={visitOrder ?? []}
+      />
+    );
+  }
+
+  const side = sideColumn();
 
   return (
     <main className="app-shell">
@@ -106,67 +169,28 @@ export function GraphDashboard() {
 
         {error && <Notice tone="error">{error}</Notice>}
 
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_340px]">
-          <div className="min-w-0 space-y-5">
-            <ViewSelector
-              value={view}
-              onChange={changeView}
-              counts={{
-                ge: summary?.ge_vertex_count ?? 0,
-                gm: summary?.gm_vertex_count ?? 0,
-                towers: candidateCount,
-              }}
-            />
-
-            {!summary || !graphs ? (
-              <Panel title="Sin datos" description="Carga un escenario para visualizar los grafos.">
-                <EmptyState
-                  icon={isLoading ? <LoaderCircle size={34} className="animate-spin" /> : <FileJson size={34} />}
-                  title={isLoading ? "Cargando…" : "Todavía no hay escenario"}
-                  description="Selecciona un archivo JSON en el panel «Escenario» para construir GE y GM."
-                />
-              </Panel>
-            ) : view === "towers" ? (
-              <TowerPlanWorkspace key={summary.name} graphs={graphs} summary={summary} />
-            ) : view === "simulation" ? (
-              <SimulationWorkspace graphs={graphs} summary={summary} />
-            ) : graphKind ? (
-              <GraphWorkspace
-                key={graphKind}
-                kind={graphKind}
-                graphs={graphs}
-                summary={summary}
-                selectedId={selectedId}
-                onSelect={setSelectedId}
-                visitOrder={visitOrder ?? []}
-              />
-            ) : null}
-          </div>
-
-          <aside className="space-y-4">
-            <Panel title="Escenario" description="Carga la configuración de las redes GE y GM.">
-              <ScenarioLoader summary={summary} onLoad={loadScenario} />
-            </Panel>
-            {graphKind && graphs ? (
-              <Panel
-                title="Exploración"
-                description={`Recorridos sobre ${graphKind === "ge" ? "GE" : "GM"} desde una posición inicial.`}
-              >
-                <TraversalPanel
-                  key={graphKind}
-                  kind={graphKind}
-                  vertexIds={graphs[graphKind].vertices.map((vertex) => vertex.id)}
-                  visitOrder={visitOrder}
-                  onResult={(order) =>
-                    setTraversal(order ? { kind: graphKind, visitOrder: order } : null)
-                  }
-                />
-              </Panel>
-            ) : (
-              view === "towers" && <TowerMethodNote />
-            )}
-          </aside>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <ViewSelector
+            value={view}
+            onChange={changeView}
+            counts={{
+              ge: summary?.ge_vertex_count ?? 0,
+              gm: summary?.gm_vertex_count ?? 0,
+              towers: candidateCount,
+            }}
+          />
+          <ScenarioLoadButton onLoad={loadScenario} onError={setLoadError} />
         </div>
+        {loadError && <Notice tone="error">{loadError}</Notice>}
+
+        {view === "simulation" && summary && graphs ? (
+          <SimulationWorkspace graphs={graphs} summary={summary} />
+        ) : (
+          <div className={`grid items-start gap-5 ${side ? "xl:grid-cols-[minmax(0,1fr)_340px]" : ""}`}>
+            <div className="min-w-0 space-y-5">{mainContent()}</div>
+            {side && <aside className="space-y-4">{side}</aside>}
+          </div>
+        )}
       </div>
     </main>
   );

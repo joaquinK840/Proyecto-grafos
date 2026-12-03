@@ -1,6 +1,7 @@
 import type { ElevatedGraphData, MazeGraphData } from "../types/graph";
 import type { CanvasLink, CanvasNode, CanvasScene, LegendItem } from "../types/graphView";
 import type { SimulationState } from "../types/simulation";
+import { convoySprite, SOLDIER_SPRITES } from "./unitSprites";
 import { POSITION_STYLES } from "./elevatedGraphView";
 import { ROLE_STYLES } from "./mazeGraphView";
 import { mazeNodeKey, towerNodeKey } from "./towerPlanView";
@@ -11,10 +12,20 @@ const SOLDIER_LETTER: Record<string, string> = { infantry: "I", sniper: "F", art
 /** Canvas key of the convoy marker. */
 export const CONVOY_NODE_KEY = "convoy";
 
+/** Canvas key of the marker of a ground transport. */
+export const tripNodeKey = (tripId: string) => `trip:${tripId}`;
+
 const LEGEND: LegendItem[] = [
   { kind: "node", tone: "base", label: "Base" },
   { kind: "node", tone: "tower-selected", label: "Torre (soldados)" },
   { kind: "node", tone: "convoy", label: "Convoy" },
+  { kind: "node", tone: "troop", label: "Traslado en curso" },
+  { kind: "node", tone: "troop-stalled", label: "Traslado detenido" },
+  { kind: "node", tone: "crew", label: "Cuadrilla de ingenieros" },
+  { kind: "link", tone: "bridge", label: "Puente (resistencia actual/máx)" },
+  { kind: "link", tone: "bridge", available: false, label: "Puente destruido" },
+  { kind: "link", tone: "path", emphasis: "march", label: "Tramo del traslado" },
+  { kind: "link", tone: "path", emphasis: "march-route", label: "Ruta restante del traslado" },
   { kind: "link", tone: "corridor", emphasis: "focus", label: "Corredor actual" },
   { kind: "link", tone: "corridor", emphasis: "highlight", label: "Ruta planificada" },
   { kind: "link", tone: "corridor", emphasis: "covered", label: "Recorrido" },
@@ -49,7 +60,16 @@ function consecutivePairs(path: string[]): Set<string> {
  *     largest effective range of their soldiers (active if they attacked);
  *   - the GM corridors: the one being crossed, the planned route and the
  *     part already travelled;
- *   - the convoy as its own node at its interpolated position.
+ *   - the convoy as its own node at its interpolated position, with the
+ *     sprite of its strongest living machine;
+ *   - every ground trip as its own node on its GE edge: soldier transports
+ *     with the sprite of their first soldier, repair crews in their own
+ *     color, stalled trips in yellow; the edge being crossed and the rest of
+ *     the route highlighted;
+ *   - every bridge with its live resistance ("e06 3/4", always visible),
+ *     taken from the simulation state (not from the static GE), and drawn
+ *     as unavailable while destroyed;
+ *   - how many soldiers wait at the base or at other positions.
  */
 export function buildSimulationScene(
   ge: ElevatedGraphData,
@@ -61,10 +81,21 @@ export function buildSimulationScene(
   const attacking = new Set(attackingTowers);
   const planned = consecutivePairs(state.convoy.planned_route);
   const travelled = consecutivePairs(state.convoy.visited);
+  const tripLegs = new Set(state.trips.map((trip) => trip.edge_id).filter((id): id is string => id !== null));
+  const tripRoutes = new Set(state.trips.flatMap((trip) => [...consecutivePairs(trip.route.slice(1))]));
+  const soldierTypes = new Map(state.soldiers.map((soldier) => [soldier.id, soldier.type]));
+  const waiting = new Map<string, number>();
+  for (const soldier of state.soldiers) {
+    if (soldier.status === "at_base" || soldier.status === "at_position") {
+      const at = String(soldier.location_id);
+      waiting.set(at, (waiting.get(at) ?? 0) + 1);
+    }
+  }
 
   const geNodes: CanvasNode[] = ge.vertices.map((vertex) => {
     const tower = towers.get(vertex.id);
     const isBase = vertex.position_type === "base";
+    const idle = waiting.get(vertex.id) ?? 0;
     return {
       id: towerNodeKey(vertex.id),
       x: vertex.x,
@@ -73,15 +104,35 @@ export function buildSimulationScene(
       label: vertex.id,
       sublabel: tower?.soldiers.length
         ? tower.soldiers.map((soldier) => SOLDIER_LETTER[soldier.type]).join("·")
-        : isBase ? "Base" : undefined,
-      badge: tower?.soldiers.length || undefined,
+        : isBase ? `Base${idle ? ` · ${idle} listos` : ""}` : idle ? `${idle} esperando` : undefined,
+      badge: tower?.soldiers.length || idle || undefined,
       tooltip: tower
-        ? `Torre ${vertex.id} · ${tower.soldiers.length}/3 soldados`
-        : `${vertex.id} · ${POSITION_STYLES[vertex.position_type].label}`,
-      dimmed: !tower && !isBase,
+        ? `Torre ${vertex.id} · ${tower.soldiers.length}/3 soldados · ${tower.reservations.length} en camino`
+        : `${vertex.id} · ${POSITION_STYLES[vertex.position_type].label} · ${idle} soldados`,
+      dimmed: !tower && !isBase && idle === 0,
       size: tower || isBase ? "large" : "small",
     };
   });
+
+  const tripNodes: CanvasNode[] = state.trips.map((trip) => {
+    const stalled = trip.status === "stalled";
+    const isCrew = trip.purpose !== "transport";
+    const firstType = soldierTypes.get(trip.unit_ids[0]);
+    return {
+      id: tripNodeKey(trip.id),
+      x: trip.x,
+      y: trip.y,
+      tone: stalled ? "troop-stalled" : isCrew ? "crew" : "troop",
+      label: isCrew
+        ? `Ingenieros (${trip.unit_ids.length})`
+        : trip.unit_ids.length === 2 ? "2 soldados" : trip.unit_ids[0],
+      sublabel: stalled ? `detenido → ${trip.destination_id}` : `→ ${trip.destination_id}`,
+      tooltip: `${trip.id} · ${trip.mode === "moto" ? "moto" : "a pie"} · ${trip.unit_ids.join(", ")}`,
+      icon: firstType ? SOLDIER_SPRITES[firstType] : undefined,
+      size: "normal",
+    };
+  });
+  const bridges = new Map(state.bridges.map((bridge) => [bridge.id, bridge]));
 
   const gmNodes: CanvasNode[] = gm.vertices.map((vertex) => ({
     id: mazeNodeKey(vertex.id),
@@ -102,19 +153,28 @@ export function buildSimulationScene(
     sublabel: `${state.convoy.alive_count} vivas`,
     tooltip: `Convoy · ${state.convoy.alive_count} máquinas vivas`,
     dimmed: state.convoy.alive_count === 0,
+    icon: convoySprite(state.convoy.units),
     size: "large",
   };
 
   const links: CanvasLink[] = [
-    ...ge.edges.map((edge) => ({
-      id: `ge-edge:${edge.id}`,
-      source: towerNodeKey(edge.v1),
-      target: towerNodeKey(edge.v2),
-      tone: edge.connection_type === "bridge" ? ("bridge" as const) : ("path" as const),
-      label: "",
-      available: edge.available,
-      emphasis: "dimmed" as const,
-    })),
+    ...ge.edges.map((edge) => {
+      const bridge = bridges.get(edge.id);
+      return {
+        id: `ge-edge:${edge.id}`,
+        source: towerNodeKey(edge.v1),
+        target: towerNodeKey(edge.v2),
+        tone: bridge ? ("bridge" as const) : ("path" as const),
+        label: bridge ? `${edge.id} ${bridge.current_resistance}/${bridge.max_resistance}` : "",
+        available: bridge ? !bridge.destroyed && edge.available : edge.available,
+        pinLabel: Boolean(bridge),
+        emphasis: tripLegs.has(edge.id)
+          ? ("march" as const)
+          : tripRoutes.has([edge.v1, edge.v2].sort().join("|"))
+            ? ("march-route" as const)
+            : bridge ? ("none" as const) : ("dimmed" as const),
+      };
+    }),
     ...gm.edges.map((edge) => {
       const pair = [edge.v1, edge.v2].sort().join("|");
       const emphasis =
@@ -138,7 +198,7 @@ export function buildSimulationScene(
   ];
 
   return {
-    nodes: [...gmNodes, ...geNodes, convoyNode],
+    nodes: [...gmNodes, ...geNodes, ...tripNodes, convoyNode],
     links,
     circles: state.towers
       .filter((tower) => tower.soldiers.length > 0)

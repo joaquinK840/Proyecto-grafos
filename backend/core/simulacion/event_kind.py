@@ -6,15 +6,21 @@ class EventKind(Enum):
 
     Values:
         COMBAT_TICK: a combat update (every ``combat_interval`` seconds).
+        BRIDGE_REBUILT: a repair crew finishes rebuilding a bridge (point 8).
+            The event carries the repair job id.
+        TROOP_ARRIVAL: a ground trip (soldiers or a repair crew) reaches the
+            end of an edge. The event carries the trip id.
         CONVOY_ARRIVAL: the convoy reaches an intersection (exit check and
             next navigation decision).
         TIME_LIMIT: the time limit of the confrontation.
 
-    Future processes (soldier transport, flights, bridge reconstruction)
-    are added as new rows here and in the handler table.
+    Future processes (flights) are added as new rows here and in the
+    handler table.
     """
 
     COMBAT_TICK = "combat_tick"
+    BRIDGE_REBUILT = "bridge_rebuilt"
+    TROOP_ARRIVAL = "troop_arrival"
     CONVOY_ARRIVAL = "convoy_arrival"
     TIME_LIMIT = "time_limit"
 
@@ -26,13 +32,20 @@ class EventKind(Enum):
         Returns:
             int: lower runs first. Point 11: "in temporal coincidences the
             attacks are resolved first, then the presence of living machines
-            at the exit and finally the time limit".
+            at the exit and finally the time limit". A rebuilt bridge comes
+            right after the attacks, so the connectivity change is visible
+            to every trip that reaches a vertex at that same instant. Troop
+            arrivals go after it: a soldier that arrives at the instant of
+            an update does not shoot in it ("en el siguiente instante de
+            actualización de combate", point 5).
         """
         return _PRIORITY[self]
 
 
 _PRIORITY = {
     EventKind.COMBAT_TICK: 0,
-    EventKind.CONVOY_ARRIVAL: 1,
-    EventKind.TIME_LIMIT: 2,
+    EventKind.BRIDGE_REBUILT: 1,
+    EventKind.TROOP_ARRIVAL: 2,
+    EventKind.CONVOY_ARRIVAL: 3,
+    EventKind.TIME_LIMIT: 4,
 }
