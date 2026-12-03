@@ -2,7 +2,12 @@ import type { ElevatedGraphData, MazeGraphData } from "../types/graph";
 import type { CanvasLink, CanvasNode, CanvasScene, LegendItem } from "../types/graphView";
 import type { SimulationState } from "../types/simulation";
 import { formatSoldierCount, formatSoldierName } from "./soldierCatalog";
-import { convoySprite, HELICOPTER_SPRITE, SOLDIER_SPRITES } from "./unitSprites";
+import {
+  convoySprite,
+  ENGINEER_SPRITE,
+  HELICOPTER_SPRITE,
+  SOLDIER_SPRITES,
+} from "./unitSprites";
 import { POSITION_STYLES } from "./elevatedGraphView";
 import { ROLE_STYLES } from "./mazeGraphView";
 import { mazeNodeKey, towerNodeKey } from "./towerPlanView";
@@ -146,7 +151,7 @@ export function buildSimulationScene(
       tooltip:
         `${trip.id} · ${trip.mode === "moto" ? "moto" : "a pie"} · ` +
         `${trip.unit_ids.map((id) => soldierNames.get(id) ?? id).join(", ")}`,
-      icon: firstType ? SOLDIER_SPRITES[firstType] : undefined,
+      icon: isCrew ? ENGINEER_SPRITE : firstType ? SOLDIER_SPRITES[firstType] : undefined,
       size: "normal",
     };
   });

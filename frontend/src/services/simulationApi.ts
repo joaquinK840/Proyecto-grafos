@@ -53,6 +53,9 @@ export const simulationApi = {
    */
   recruitEngineer: () => request<SimulationState>("/simulation/engineers", { method: "POST" }),
 
+  /** Buy a helicopter from the fleet configured by the scenario. */
+  recruitHelicopter: () => request<SimulationState>("/simulation/helicopters", { method: "POST" }),
+
   /**
    * Order a ground transport (point 7). A rejected order answers 409 with
    * the reason and does not change the state.

@@ -10,17 +10,17 @@ else:
     from core.tropa.targeting_mode import TargetingMode
 
 
-# Fixed values of the table in point 5 of the project statement. The
-# mapping is read-only (MappingProxyType) so no code can change it at runtime.
+# Combat values from point 5. Purchase prices are scenario configuration;
+# the mapping is read-only so combat characteristics cannot change at runtime.
 SOLDIER_CATALOG = MappingProxyType({
     SoldierType.INFANTRY: SoldierStats(
-        cost=100, damage=10, base_range=5, attack_frequency=1, targeting=TargetingMode.WEAKEST,
+        damage=10, base_range=5, attack_frequency=1, targeting=TargetingMode.WEAKEST,
     ),
     SoldierType.SNIPER: SoldierStats(
-        cost=300, damage=50, base_range=20, attack_frequency=0.5, targeting=TargetingMode.WEAKEST,
+        damage=50, base_range=20, attack_frequency=0.5, targeting=TargetingMode.WEAKEST,
     ),
     SoldierType.ARTILLERY: SoldierStats(
-        cost=500, damage=100, base_range=15, attack_frequency=0.2, targeting=TargetingMode.ALL,
+        damage=100, base_range=15, attack_frequency=0.2, targeting=TargetingMode.ALL,
     ),
 })
 

@@ -7,8 +7,11 @@ if __package__.startswith("backend."):
     from .simulation_status import SimulationStatus
     from ..arista.GE.travel_mode import TravelMode
     from ..estructurasAux.queue.queue import queue
+    from ..helicoptero.helicopter_settings import HelicopterSettings
     from ..reparacion.repair_settings import RepairSettings
+    from ..tropa.soldier_purchase_costs import SoldierPurchaseCosts
     from ..tropa.soldier_type import SoldierType
+    from .funciones.recruit_helicopter import recruit_helicopter
     from .funciones.recruit_engineer import recruit_engineer
     from .funciones.recruit_soldier import recruit_soldier
     from .funciones.order_transport import order_transport
@@ -24,8 +27,11 @@ else:
     from core.simulacion.simulation_status import SimulationStatus
     from core.arista.GE.travel_mode import TravelMode
     from core.estructurasAux.queue.queue import queue
+    from core.helicoptero.helicopter_settings import HelicopterSettings
     from core.reparacion.repair_settings import RepairSettings
+    from core.tropa.soldier_purchase_costs import SoldierPurchaseCosts
     from core.tropa.soldier_type import SoldierType
+    from core.simulacion.funciones.recruit_helicopter import recruit_helicopter
     from core.simulacion.funciones.recruit_engineer import recruit_engineer
     from core.simulacion.funciones.recruit_soldier import recruit_soldier
     from core.simulacion.funciones.order_transport import order_transport
@@ -51,7 +57,9 @@ class Simulation:
     def __init__(self, maze, elevated, towers: list, convoy, budget, alpha: float, beta: float,
                  combat_interval: float, time_limit: float,
                  repairs: RepairSettings = RepairSettings(),
-                 helicopters: Optional[list] = None):
+                 helicopters: Optional[list] = None,
+                 helicopter_settings: Optional[HelicopterSettings] = None,
+                 soldier_purchase_costs: Optional[SoldierPurchaseCosts] = None):
         """Create a confrontation in SETUP state (clock stopped at 0).
 
         Receives:
@@ -65,7 +73,9 @@ class Simulation:
             combat_interval: seconds between combat updates (> 0).
             time_limit: seconds until victory by resistance (> 0).
             repairs: RepairSettings (rebuild time, crew size, engineer cost).
-            helicopters: configured aircraft, positioned at the base.
+            helicopters: aircraft already owned by the resistance.
+            helicopter_settings: fleet limit, purchase and flight costs.
+            soldier_purchase_costs: prices for each soldier specialty.
         Returns:
             None.
         Raises:
@@ -93,6 +103,9 @@ class Simulation:
         self._helicopters = {
             helicopter.get_id(): helicopter for helicopter in (helicopters or [])
         }
+        self._helicopter_counter = len(self._helicopters)
+        self._helicopter_settings = helicopter_settings or HelicopterSettings()
+        self._soldier_purchase_costs = soldier_purchase_costs or SoldierPurchaseCosts()
         self._flights = {}
         self._flight_counter = 0
         self._repairs = repairs
@@ -217,6 +230,14 @@ class Simulation:
     def get_helicopters(self) -> list:
         """Return every helicopter assigned to this confrontation."""
         return list(self._helicopters.values())
+
+    def get_helicopter_settings(self) -> HelicopterSettings:
+        """Return the purchase and operation rules for the helicopter fleet."""
+        return self._helicopter_settings
+
+    def get_soldier_purchase_costs(self) -> SoldierPurchaseCosts:
+        """Return the purchase prices configured for soldier specialties."""
+        return self._soldier_purchase_costs
 
     def find_helicopter(self, helicopter_id: str):
         """Return a configured helicopter by id, if it exists."""
@@ -396,6 +417,10 @@ class Simulation:
         """
         return recruit_engineer(self)
 
+    def recruit_helicopter(self):
+        """Buy a helicopter, which appears at the base."""
+        return recruit_helicopter(self)
+
     def order_transport(self, origin_id: str, destination_id: str, mode: TravelMode,
                         soldier_ids: list):
         """Send soldiers by ground from one GE position to another.
@@ -507,6 +532,12 @@ class Simulation:
         """Add a validated, active helicopter operation."""
         self._flights[flight.get_id()] = flight
 
+    def register_helicopter(self, helicopter) -> None:
+        """Add a purchased helicopter to the fleet."""
+        if helicopter.get_id() in self._helicopters:
+            raise ValueError(f"helicopter {helicopter.get_id()} already exists")
+        self._helicopters[helicopter.get_id()] = helicopter
+
     def drop_flight(self, flight_id: str) -> None:
         """Forget a completed or cancelled flight."""
         self._flights.pop(flight_id, None)
@@ -540,6 +571,11 @@ class Simulation:
         """
         self._engineer_counter += 1
         return f"engineer-{self._engineer_counter:02d}"
+
+    def next_helicopter_id(self) -> str:
+        """Return a new helicopter id."""
+        self._helicopter_counter += 1
+        return f"helicopter-{self._helicopter_counter:02d}"
 
     def register_job(self, job) -> None:
         """Add a repair in progress.

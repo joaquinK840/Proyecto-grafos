@@ -25,12 +25,17 @@ def build_simulation(scenario_name="ejemplo-completo.json", **parameter_override
         "helicopter_count": 2,
         "helicopter_speed": 10,
         "helicopter_cost": 100,
+        "helicopter_purchase_cost": 0,
         "helicopter_max_uses": 2,
     })
     data["parameters"].update(parameter_overrides)
     scenarios = ScenarioRepository()
     ScenarioService(scenarios).load(ScenarioPayload.model_validate(data))
-    return SimulationService(scenarios, SimulationRepository()).create()
+    service = SimulationService(scenarios, SimulationRepository())
+    simulation = service.create()
+    for _ in range(data["parameters"]["helicopter_count"]):
+        service.recruit_helicopter()
+    return simulation
 
 
 def recruit_infantry(simulation, count):

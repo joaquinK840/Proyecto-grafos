@@ -2,9 +2,10 @@ if __package__.startswith("backend."):
     from ....core.convoy.convoy import Convoy
     from ....core.convoy.funciones.build_convoy_units import build_convoy_units
     from ....core.presupuesto.budget import Budget
-    from ....core.helicoptero.helicopter import Helicopter
+    from ....core.helicoptero.helicopter_settings import HelicopterSettings
     from ....core.reparacion.repair_settings import RepairSettings
     from ....core.simulacion.simulation import Simulation
+    from ....core.tropa.soldier_purchase_costs import SoldierPurchaseCosts
     from ....core.torre.funciones.build_towers import build_towers
     from ....core.torre.planificacion.tower_plan import TowerPlan
     from ....domain.scenario import Scenario
@@ -13,9 +14,10 @@ else:
     from core.convoy.convoy import Convoy
     from core.convoy.funciones.build_convoy_units import build_convoy_units
     from core.presupuesto.budget import Budget
-    from core.helicoptero.helicopter import Helicopter
+    from core.helicoptero.helicopter_settings import HelicopterSettings
     from core.reparacion.repair_settings import RepairSettings
     from core.simulacion.simulation import Simulation
+    from core.tropa.soldier_purchase_costs import SoldierPurchaseCosts
     from core.torre.funciones.build_towers import build_towers
     from core.torre.planificacion.tower_plan import TowerPlan
     from domain.scenario import Scenario
@@ -42,6 +44,8 @@ def create_simulation(scenario: Scenario, plan: TowerPlan, elevated) -> Simulati
         - Budget: ``initial_budget`` of the parameters.
         - Repairs: ``bridge_rebuild_time``, ``bridge_rebuild_people`` (crew
           size N) and ``engineer_cost``.
+        - Helicopters: start unpurchased; count, speed, purchase cost,
+          flight cost and use limit come from the scenario.
         - Coefficients from the parameters: α (danger_alpha), β
           (height_beta), combat_interval and time_limit.
     Raises:
@@ -68,14 +72,16 @@ def create_simulation(scenario: Scenario, plan: TowerPlan, elevated) -> Simulati
             crew_size=parameters["bridge_rebuild_people"],
             engineer_cost=parameters["engineer_cost"],
         ),
-        helicopters=[
-            Helicopter(
-                f"helicopter-{number:02d}",
-                elevated.get_base(),
-                parameters["helicopter_speed"],
-                parameters["helicopter_cost"],
-                parameters["helicopter_max_uses"],
-            )
-            for number in range(1, parameters["helicopter_count"] + 1)
-        ],
+        helicopter_settings=HelicopterSettings(
+            max_count=parameters["helicopter_count"],
+            speed=parameters["helicopter_speed"],
+            purchase_cost=parameters["helicopter_purchase_cost"],
+            flight_cost=parameters["helicopter_cost"],
+            max_uses=parameters["helicopter_max_uses"],
+        ),
+        soldier_purchase_costs=SoldierPurchaseCosts(
+            infantry=parameters["infantry_cost"],
+            sniper=parameters["sniper_cost"],
+            artillery=parameters["artillery_cost"],
+        ),
     )

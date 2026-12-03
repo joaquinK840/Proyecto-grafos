@@ -41,6 +41,7 @@ class SimulationServiceTests(unittest.TestCase):
         simulation = self.service.create()
         self.assertEqual([t.get_id() for t in simulation.get_towers()], ["T1", "T3", "T2", "T4"])
         self.assertEqual(len(simulation.get_convoy().get_units()), 11)
+        self.assertEqual(simulation.get_helicopters(), [])
         self.assertEqual(simulation.get_combat_interval(), 0.1)
         self.assertEqual(simulation.get_status(), SimulationStatus.SETUP)
 

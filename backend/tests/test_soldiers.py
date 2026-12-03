@@ -9,18 +9,18 @@ from backend.tests.combat_fixtures import make_tower
 
 
 class SoldierCatalogTests(unittest.TestCase):
-    """The catalog must match the table of point 5 and never change."""
+    """Combat values in the catalog match point 5 and never change."""
 
     def test_values_match_the_statement(self):
         expected = {
-            SoldierType.INFANTRY: (100, 10, 5, 1, TargetingMode.WEAKEST),
-            SoldierType.SNIPER: (300, 50, 20, 0.5, TargetingMode.WEAKEST),
-            SoldierType.ARTILLERY: (500, 100, 15, 0.2, TargetingMode.ALL),
+            SoldierType.INFANTRY: (10, 5, 1, TargetingMode.WEAKEST),
+            SoldierType.SNIPER: (50, 20, 0.5, TargetingMode.WEAKEST),
+            SoldierType.ARTILLERY: (100, 15, 0.2, TargetingMode.ALL),
         }
         for soldier_type, values in expected.items():
             stats = get_soldier_stats(soldier_type)
             self.assertEqual(
-                (stats.cost, stats.damage, stats.base_range, stats.attack_frequency, stats.targeting),
+                (stats.damage, stats.base_range, stats.attack_frequency, stats.targeting),
                 values,
             )
 

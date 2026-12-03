@@ -120,9 +120,13 @@ export function SimulationWorkspace({ graphs, summary }: SimulationWorkspaceProp
               rewards={state.rewards}
               baseId={state.base_id}
               repairs={state.repairs}
+              soldierPurchaseCosts={state.soldier_purchase_costs}
+              helicopterCount={state.helicopters.length}
+              helicopterSettings={state.helicopter_settings}
               enabled={canCommand}
               onRecruit={(soldierType) => void simulation.recruit(soldierType)}
               onRecruitEngineer={() => void simulation.recruitEngineer()}
+              onRecruitHelicopter={() => void simulation.recruitHelicopter()}
             />
             <TransportOrderPanel
               state={state}

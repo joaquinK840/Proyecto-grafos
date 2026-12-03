@@ -180,7 +180,7 @@ Proyecto-grafos/
 │   │   │   └── MST/            # SpanningTree, TreeEdge
 │   │   │       └── funciones/  # minimum_spanning_tree (Prim)
 │   │   ├── tropa/              # Soldier, SoldierType, SoldierStats, SoldierStatus,
-│   │   │   │                   # TargetingMode, SOLDIER_CATALOG (valores fijos del punto 5)
+│   │   │   │                   # TargetingMode, SOLDIER_CATALOG (estadísticas fijas del punto 5)
 │   │   │   └── funciones/      # can_attack
 │   │   ├── torre/              # Tower (ocupantes + reservas, máx. 3), errores
 │   │   │   ├── funciones/      # admit_soldier, build_towers (torres desde el plan)
@@ -307,9 +307,12 @@ Campos principales:
 - `base_id`: identificador único de la base GE.
 - `entry_id`: identificador único de entrada GM.
 - `exit_id`: identificador único de salida GM.
-- `parameters`: límite de torres, peligro, resistencia, presupuesto, tiempo y flota aérea.
-- `parameters.helicopter_count`: helicópteros disponibles (entero > 0).
+- `parameters`: límites, costos de unidades y operaciones, peligro, presupuesto y tiempo.
+- `parameters.infantry_cost`, `parameters.sniper_cost`, `parameters.artillery_cost`: precio por especialidad (entero >= 0).
+- `parameters.engineer_cost`: precio por ingeniero (entero >= 0).
+- `parameters.helicopter_count`: máximo de helicópteros comprables (entero > 0).
 - `parameters.helicopter_speed`: velocidad en unidades de coordenadas por segundo (> 0).
+- `parameters.helicopter_purchase_cost`: precio por helicóptero (entero >= 0).
 - `parameters.helicopter_cost`: costo fijo entero por operación (>= 0).
 - `parameters.helicopter_max_uses`: usos máximos por helicóptero (entero > 0).
 - `convoy`: cantidades iniciales de tanques, camiones y robots.
@@ -317,6 +320,7 @@ Campos principales:
 ### Transporte aéreo (punto 9)
 
 - Se recogen de 1 a 4 soldados presentes en cualquier posición GE. La recogida queda bloqueada para otros traslados mientras el helicóptero se aproxima.
+- La simulación inicia sin helicópteros. Se compran desde «Comprar unidades» hasta el límite configurado; la compra y el costo por vuelo son cargos independientes.
 - Cada operación reserva el costo y los cupos de todas las torres asignadas al autorizarse. El costo se compromete al completar el vuelo o si la simulación termina antes.
 - El helicóptero parte de la base, se desplaza vacío hasta la recogida y calcula cada tramo como distancia euclidiana / velocidad constante.
 - En la torre elegida inicialmente descarga los soldados con cupo reservado. Los excedentes se asignan por cercanía desde la parada anterior; los empates se resuelven por identificador.

@@ -1,13 +1,11 @@
 if __package__.startswith("backend."):
     from ...tropa.soldier import Soldier
-    from ...tropa.soldier_catalog import get_soldier_stats
     from ...tropa.soldier_type import SoldierType
     from ..log_entry import LogEntry
     from ..log_kind import LogKind
     from ..simulation_status import SimulationStatus
 else:
     from core.tropa.soldier import Soldier
-    from core.tropa.soldier_catalog import get_soldier_stats
     from core.tropa.soldier_type import SoldierType
     from core.simulacion.log_entry import LogEntry
     from core.simulacion.log_kind import LogKind
@@ -24,9 +22,9 @@ def recruit_soldier(simulation, soldier_type: SoldierType):
         Soldier: the new soldier, AT_BASE.
     How it works:
         1. Checks the state and the type.
-        2. Pays the cost of the specialty (``SOLDIER_CATALOG``) from the
-           available budget; ``Budget.spend`` fails without changes if the
-           balance would become negative, and then no soldier id is used.
+        2. Pays the scenario-configured cost of the specialty; ``Budget.spend``
+           fails without changes if the balance would become negative, and
+           then no soldier id is used.
         3. Creates the soldier at the base, registers it and records the
            purchase with the money left.
     Raises:
@@ -37,7 +35,7 @@ def recruit_soldier(simulation, soldier_type: SoldierType):
     simulation.require_status(SimulationStatus.SETUP, SimulationStatus.RUNNING)
     if not isinstance(soldier_type, SoldierType):
         raise TypeError("soldier_type must be a SoldierType")
-    cost = get_soldier_stats(soldier_type).cost
+    cost = simulation.get_soldier_purchase_costs().for_type(soldier_type)
     budget = simulation.get_budget()
     budget.spend(cost)
 

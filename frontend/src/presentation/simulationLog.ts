@@ -164,6 +164,14 @@ export function describeLogEntry(entry: LogEntry): LogLine {
           `Compra: ingeniero ${String(data.engineer_id)} aparece en la base ${String(data.base_id)} ` +
           `(−${String(data.cost)}, quedan ${String(data.available)}).`,
       };
+    case "helicopter_recruited":
+      return {
+        time,
+        tone: "info",
+        text:
+          `Compra: Helicóptero ${sequenceNumber(data.helicopter_id)} aparece en la base ${String(data.base_id)} ` +
+          `(−${formatNumber(Number(data.cost))}, quedan ${formatNumber(Number(data.available))}).`,
+      };
     case "bridge_destroyed":
       return {
         time,

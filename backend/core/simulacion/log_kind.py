@@ -19,6 +19,7 @@ class LogKind(Enum):
         TRANSPORT_RESUMED: a stopped transport found a route again.
         TRANSPORT_COMPLETED: a transport reached its destination.
         ENGINEER_RECRUITED: an engineer was bought and appeared at the base.
+        HELICOPTER_RECRUITED: a helicopter was bought and appeared at the base.
         BRIDGE_DESTROYED: a motorcycle finished crossing a bridge and its
             resistance reached zero (point 8); the bridge joins the repair
             queue.
@@ -45,6 +46,7 @@ class LogKind(Enum):
     TRANSPORT_RESUMED = "transport_resumed"
     TRANSPORT_COMPLETED = "transport_completed"
     ENGINEER_RECRUITED = "engineer_recruited"
+    HELICOPTER_RECRUITED = "helicopter_recruited"
     BRIDGE_DESTROYED = "bridge_destroyed"
     REPAIR_WAITING = "repair_waiting"
     REPAIR_DISPATCHED = "repair_dispatched"

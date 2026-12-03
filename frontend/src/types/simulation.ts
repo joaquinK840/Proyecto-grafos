@@ -35,6 +35,7 @@ export type LogKind =
   | "transport_resumed"
   | "transport_completed"
   | "engineer_recruited"
+  | "helicopter_recruited"
   | "bridge_destroyed"
   | "repair_waiting"
   | "repair_dispatched"
@@ -133,6 +134,22 @@ export interface HelicopterState {
   flight_id: string | null;
   x: number;
   y: number;
+}
+
+/** Purchase limits and costs configured by the scenario. */
+export interface HelicopterSettingsState {
+  max_count: number;
+  speed: number;
+  purchase_cost: number;
+  flight_cost: number;
+  max_uses: number;
+}
+
+/** Purchase prices for the scenario's soldier specialties. */
+export interface SoldierPurchaseCostsState {
+  infantry: number;
+  sniper: number;
+  artillery: number;
 }
 
 /** Active helicopter operation, including all planned distribution stops. */
@@ -237,8 +254,10 @@ export interface SimulationState {
   towers: TowerState[];
   soldiers: RosterSoldier[];
   engineers: EngineerState[];
+  soldier_purchase_costs: SoldierPurchaseCostsState;
   bridges: BridgeState[];
   repairs: RepairSettings;
+  helicopter_settings: HelicopterSettingsState;
   trips: TripState[];
   helicopters: HelicopterState[];
   flights: FlightState[];

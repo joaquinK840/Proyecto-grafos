@@ -6,8 +6,10 @@ if __package__.startswith("backend."):
     from .budget_state_schema import BudgetStateResponse
     from .convoy_state_schema import ConvoyStateResponse
     from .engineer_state_schema import EngineerStateResponse
+    from .helicopter_settings_schema import HelicopterSettingsResponse
     from .log_entry_schema import LogEntryResponse
     from .repair_settings_schema import RepairSettingsResponse
+    from .soldier_purchase_costs_schema import SoldierPurchaseCostsResponse
     from .soldier_roster_schema import SoldierRosterResponse
     from .tower_state_schema import TowerStateResponse
     from .trip_state_schema import TripStateResponse
@@ -19,8 +21,10 @@ else:
     from schemas.budget_state_schema import BudgetStateResponse
     from schemas.convoy_state_schema import ConvoyStateResponse
     from schemas.engineer_state_schema import EngineerStateResponse
+    from schemas.helicopter_settings_schema import HelicopterSettingsResponse
     from schemas.log_entry_schema import LogEntryResponse
     from schemas.repair_settings_schema import RepairSettingsResponse
+    from schemas.soldier_purchase_costs_schema import SoldierPurchaseCostsResponse
     from schemas.soldier_roster_schema import SoldierRosterResponse
     from schemas.tower_state_schema import TowerStateResponse
     from schemas.trip_state_schema import TripStateResponse
@@ -47,9 +51,11 @@ class SimulationStateResponse(BaseModel):
         towers: built towers with their soldiers and reservations.
         soldiers: every bought soldier and where it is.
         engineers: every bought engineer and its repair.
+        soldier_purchase_costs: prices for soldier specialties.
         bridges: GE bridges with resistance, queue place and repair.
         repairs: reconstruction rules and missing engineers.
         trips: active ground trips (soldier transports and crew walks).
+        helicopter_settings: purchase limit, price and flight configuration.
         helicopters: configured aircraft and their usage state.
         flights: active helicopter operations.
         new_log: entries produced by the last advance (empty otherwise).
@@ -69,8 +75,10 @@ class SimulationStateResponse(BaseModel):
     towers: list[TowerStateResponse]
     soldiers: list[SoldierRosterResponse]
     engineers: list[EngineerStateResponse]
+    soldier_purchase_costs: SoldierPurchaseCostsResponse
     bridges: list[BridgeStateResponse]
     repairs: RepairSettingsResponse
+    helicopter_settings: HelicopterSettingsResponse
     trips: list[TripStateResponse]
     helicopters: list[HelicopterStateResponse]
     flights: list[FlightStateResponse]
@@ -138,6 +146,9 @@ class SimulationStateResponse(BaseModel):
                 EngineerStateResponse.from_entity(engineer, job_of_engineer.get(engineer.get_id()))
                 for engineer in simulation.get_engineers()
             ],
+            soldier_purchase_costs=SoldierPurchaseCostsResponse.from_entity(
+                simulation.get_soldier_purchase_costs(),
+            ),
             bridges=[
                 BridgeStateResponse.from_entity(
                     bridge,
@@ -148,6 +159,9 @@ class SimulationStateResponse(BaseModel):
                 for bridge in bridges
             ],
             repairs=RepairSettingsResponse.from_entity(simulation),
+            helicopter_settings=HelicopterSettingsResponse.from_entity(
+                simulation.get_helicopter_settings(),
+            ),
             trips=[TripStateResponse.from_entity(trip, now) for trip in trips],
             helicopters=[
                 HelicopterStateResponse.from_entity(helicopter, now)

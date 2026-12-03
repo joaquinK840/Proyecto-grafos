@@ -7,6 +7,7 @@ if __package__.startswith("backend."):
     from ..elevated_graph.funciones.plan_towers import plan_towers
     from .funciones.advance_simulation import advance_simulation
     from .funciones.create_simulation import create_simulation
+    from .funciones.recruit_helicopter import recruit_helicopter
     from .funciones.order_transport import order_transport
     from .funciones.order_flight import order_flight
     from .funciones.recruit_engineer import recruit_engineer
@@ -21,6 +22,7 @@ else:
     from service.elevated_graph.funciones.plan_towers import plan_towers
     from service.simulation.funciones.advance_simulation import advance_simulation
     from service.simulation.funciones.create_simulation import create_simulation
+    from service.simulation.funciones.recruit_helicopter import recruit_helicopter
     from service.simulation.funciones.order_transport import order_transport
     from service.simulation.funciones.order_flight import order_flight
     from service.simulation.funciones.recruit_engineer import recruit_engineer
@@ -101,6 +103,10 @@ class SimulationService:
             entries produced (the purchase and, maybe, a crew dispatch).
         """
         return recruit_engineer(self.get())
+
+    def recruit_helicopter(self) -> tuple:
+        """Buy one helicopter from the configured fleet."""
+        return recruit_helicopter(self.get())
 
     def order_transport(self, origin_id: str, destination_id: str, mode: TravelMode,
                         soldier_ids: list) -> tuple:

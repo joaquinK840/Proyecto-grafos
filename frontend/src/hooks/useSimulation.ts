@@ -132,6 +132,8 @@ export function useSimulation(summary: ScenarioSummary | null) {
     recruit: (soldierType: SoldierType) => apply(() => simulationApi.recruit(soldierType), "append"),
     /** Buy an engineer; the purchase (and a crew dispatch, if any) is appended to the log. */
     recruitEngineer: () => apply(() => simulationApi.recruitEngineer(), "append"),
+    /** Buy a helicopter configured by the current scenario. */
+    recruitHelicopter: () => apply(() => simulationApi.recruitHelicopter(), "append"),
     /**
      * Order a ground transport.
      *

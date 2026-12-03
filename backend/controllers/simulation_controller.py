@@ -71,6 +71,13 @@ def recruit_engineer():
     return SimulationStateResponse.from_entity(simulation, new_entries)
 
 
+@router.post("/helicopters", response_model=SimulationStateResponse)
+def recruit_helicopter():
+    """Buy one helicopter from the configured fleet."""
+    simulation, new_entries = simulation_service.recruit_helicopter()
+    return SimulationStateResponse.from_entity(simulation, new_entries)
+
+
 @router.post("/transports", response_model=SimulationStateResponse)
 def order_transport(payload: TransportOrderRequest):
     """Order a ground transport of soldiers (point 7).
