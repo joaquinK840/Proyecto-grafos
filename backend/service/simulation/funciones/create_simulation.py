@@ -2,6 +2,7 @@ if __package__.startswith("backend."):
     from ....core.convoy.convoy import Convoy
     from ....core.convoy.funciones.build_convoy_units import build_convoy_units
     from ....core.presupuesto.budget import Budget
+    from ....core.helicoptero.helicopter import Helicopter
     from ....core.reparacion.repair_settings import RepairSettings
     from ....core.simulacion.simulation import Simulation
     from ....core.torre.funciones.build_towers import build_towers
@@ -12,6 +13,7 @@ else:
     from core.convoy.convoy import Convoy
     from core.convoy.funciones.build_convoy_units import build_convoy_units
     from core.presupuesto.budget import Budget
+    from core.helicoptero.helicopter import Helicopter
     from core.reparacion.repair_settings import RepairSettings
     from core.simulacion.simulation import Simulation
     from core.torre.funciones.build_towers import build_towers
@@ -66,4 +68,14 @@ def create_simulation(scenario: Scenario, plan: TowerPlan, elevated) -> Simulati
             crew_size=parameters["bridge_rebuild_people"],
             engineer_cost=parameters["engineer_cost"],
         ),
+        helicopters=[
+            Helicopter(
+                f"helicopter-{number:02d}",
+                elevated.get_base(),
+                parameters["helicopter_speed"],
+                parameters["helicopter_cost"],
+                parameters["helicopter_max_uses"],
+            )
+            for number in range(1, parameters["helicopter_count"] + 1)
+        ],
     )

@@ -9,6 +9,7 @@ import { GraphLegend } from "../graph/GraphLegend";
 import { BridgePanel } from "../simulation/BridgePanel";
 import { ConvoyPanel } from "../simulation/ConvoyPanel";
 import { EventLog } from "../simulation/EventLog";
+import { FlightOrderPanel } from "../simulation/FlightOrderPanel";
 import { RecruitPanel } from "../simulation/RecruitPanel";
 import { ResultBanner } from "../simulation/ResultBanner";
 import { SimulationControls } from "../simulation/SimulationControls";
@@ -129,6 +130,11 @@ export function SimulationWorkspace({ graphs, summary }: SimulationWorkspaceProp
               enabled={canCommand}
               onOrder={simulation.orderTransport}
             />
+            <FlightOrderPanel
+              state={state}
+              enabled={canCommand}
+              onOrder={simulation.orderFlight}
+            />
           </div>
           <EventLog entries={simulation.log} />
         </div>
@@ -136,7 +142,11 @@ export function SimulationWorkspace({ graphs, summary }: SimulationWorkspaceProp
 
       <aside className="space-y-4">
         <ConvoyPanel convoy={state.convoy} />
-        <TowerStatusPanel towers={state.towers} attackingSoldiers={simulation.attackingSoldiers} />
+        <TowerStatusPanel
+          towers={state.towers}
+          soldiers={state.soldiers}
+          attackingSoldiers={simulation.attackingSoldiers}
+        />
         <BridgePanel bridges={state.bridges} repairs={state.repairs} now={state.time} />
       </aside>
     </div>

@@ -40,6 +40,8 @@ class Tower:
         self._vertex = vertex
         self._occupants = []
         self._reservations = []
+        self._conditional_reservations = {}
+        self._active_departures = set()
 
     def get_id(self) -> str:
         """Return the tower identifier (the id of its position).
@@ -102,7 +104,22 @@ class Tower:
         Returns:
             int: 3 - occupants - reservations.
         """
-        return self.MAX_SOLDIERS - len(self._occupants) - len(self._reservations)
+        inactive_conditional = sum(
+            flight_id not in self._active_departures
+            for flight_id in self._conditional_reservations.values()
+        )
+        return (
+            self.MAX_SOLDIERS - len(self._occupants) - len(self._reservations)
+            + inactive_conditional
+        )
+
+    def future_free_capacity(self, departing_soldiers: int = 0) -> int:
+        """Return capacity after a known group leaves this tower."""
+        pending = sum(
+            flight_id not in self._active_departures
+            for flight_id in self._conditional_reservations.values()
+        )
+        return self.free_capacity() + departing_soldiers - pending
 
     def reserve(self, soldier_id: str) -> None:
         """Confirm a place for a soldier that is on its way.
@@ -121,6 +138,23 @@ class Tower:
             raise TowerCapacityError(f"tower {self.get_id()} is full")
         self._reservations.append(soldier_id)
 
+    def reserve_after_departure(self, soldier_id: str, flight_id: str,
+                                departing_soldier_ids: set) -> None:
+        """Reserve a place that will open when this flight collects its group."""
+        if soldier_id in self._reservations:
+            raise ValueError(f"soldier {soldier_id} already has a place in tower {self.get_id()}")
+        if self._has_occupant(soldier_id) and soldier_id not in departing_soldier_ids:
+            raise ValueError(f"soldier {soldier_id} is not leaving tower {self.get_id()}")
+        if self.future_free_capacity(len(departing_soldier_ids)) <= 0:
+            raise TowerCapacityError(f"tower {self.get_id()} has no future free place")
+        self._reservations.append(soldier_id)
+        self._conditional_reservations[soldier_id] = flight_id
+
+    def activate_departure_reservations(self, flight_id: str) -> None:
+        """Make conditional places count once the selected occupants have left."""
+        if any(value == flight_id for value in self._conditional_reservations.values()):
+            self._active_departures.add(flight_id)
+
     def cancel_reservation(self, soldier_id: str) -> None:
         """Release a reserved place.
 
@@ -134,6 +168,8 @@ class Tower:
         if soldier_id not in self._reservations:
             raise SoldierNotInTowerError(f"soldier {soldier_id} has no reservation in tower {self.get_id()}")
         self._reservations.remove(soldier_id)
+        self._conditional_reservations.pop(soldier_id, None)
+        self._discard_inactive_departure(flight_id=None)
 
     def arrive(self, soldier, time: float) -> None:
         """Station an arriving soldier.
@@ -151,6 +187,8 @@ class Tower:
         """
         admit_soldier(self.get_id(), self._occupants, self._reservations,
                       self.MAX_SOLDIERS, soldier, time)
+        flight_id = self._conditional_reservations.pop(soldier.get_id(), None)
+        self._discard_inactive_departure(flight_id)
 
     def leave(self, soldier_id: str):
         """Take a soldier out of the tower.
@@ -178,3 +216,15 @@ class Tower:
             bool: True if it is one of the occupants.
         """
         return any(soldier.get_id() == soldier_id for soldier in self._occupants)
+
+    def _discard_inactive_departure(self, flight_id) -> None:
+        """Drop a flight marker once none of its conditional places remain."""
+        if flight_id is not None:
+            if not any(value == flight_id for value in self._conditional_reservations.values()):
+                self._active_departures.discard(flight_id)
+            return
+        active = {
+            value for value in self._conditional_reservations.values()
+            if value in self._active_departures
+        }
+        self._active_departures.intersection_update(active)

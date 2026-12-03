@@ -2,7 +2,13 @@ import { useState } from "react";
 import { Bike, Footprints, HardHat, PauseCircle, Send } from "lucide-react";
 import { POSITION_STYLES } from "../../presentation/elevatedGraphView";
 import { formatSeconds } from "../../presentation/formatters";
-import { SOLDIER_LABELS, TRAVEL_MODE_CAPACITY, TRAVEL_MODE_LABELS } from "../../presentation/soldierCatalog";
+import {
+  formatSoldierName,
+  formatSoldierCount,
+  SOLDIER_LABELS,
+  TRAVEL_MODE_CAPACITY,
+  TRAVEL_MODE_LABELS,
+} from "../../presentation/soldierCatalog";
 import { SOLDIER_SPRITES } from "../../presentation/unitSprites";
 import type { TransportOrder } from "../../services/simulationApi";
 import type { VertexGE } from "../../types/graph";
@@ -41,7 +47,9 @@ export function TransportOrderPanel({ state, positions, enabled, onOrder }: Tran
   const [mode, setMode] = useState<TravelMode>("moto");
   const [selected, setSelected] = useState<string[]>([]);
 
-  const available = state.soldiers.filter((soldier) => soldier.status !== "in_transit");
+  const available = state.soldiers.filter(
+    (soldier) => soldier.status !== "in_transit" && !soldier.flight_id && !soldier.trip_id,
+  );
   const origins = originsOf(available, state.base_id);
   const originId = origins.includes(originChoice) ? originChoice : (origins[0] ?? "");
   const atOrigin = available.filter((soldier) => soldier.location_id === originId);
@@ -53,6 +61,12 @@ export function TransportOrderPanel({ state, positions, enabled, onOrder }: Tran
     : "";
   const freeByTower = new Map(state.towers.map((tower) => [tower.id, tower.free_capacity]));
   const typeOf = new Map(state.soldiers.map((soldier) => [soldier.id, soldier.type]));
+  const nameOf = new Map(
+    state.soldiers.map((soldier) => [
+      soldier.id,
+      formatSoldierName(soldier.type, soldier.id),
+    ]),
+  );
 
   /**
    * Add or remove a soldier from the order, respecting the mode capacity.
@@ -89,7 +103,9 @@ export function TransportOrderPanel({ state, positions, enabled, onOrder }: Tran
               >
                 {origins.map((id) => (
                   <option key={id} value={id}>
-                    {id} ({available.filter((soldier) => soldier.location_id === id).length} soldados)
+                    {id} ({formatSoldierCount(
+                      available.filter((soldier) => soldier.location_id === id).length,
+                    )})
                   </option>
                 ))}
               </select>
@@ -149,8 +165,8 @@ export function TransportOrderPanel({ state, positions, enabled, onOrder }: Tran
                       onChange={() => toggleSoldier(soldier.id)}
                       disabled={!enabled || (!isChosen && chosen.length >= capacity)}
                     />
-                    <UnitSprite src={SOLDIER_SPRITES[soldier.type]} alt={SOLDIER_LABELS[soldier.type]} size="sm" />
-                    {SOLDIER_LABELS[soldier.type]} {soldier.id}
+                    <UnitSprite src={SOLDIER_SPRITES[soldier.type]} alt="" size="sm" />
+                    {formatSoldierName(soldier.type, soldier.id)}
                   </label>
                 </li>
               );
@@ -173,7 +189,7 @@ export function TransportOrderPanel({ state, positions, enabled, onOrder }: Tran
         <div className="mt-4 space-y-2">
           <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">En curso</p>
           {state.trips.map((trip) => (
-            <TripRow key={trip.id} trip={trip} now={state.time} typeOf={typeOf} />
+            <TripRow key={trip.id} trip={trip} now={state.time} typeOf={typeOf} nameOf={nameOf} />
           ))}
         </div>
       )}
@@ -219,7 +235,17 @@ const CREW_TITLES: Record<string, string> = {
  * @param props.now Current logical time.
  * @param props.typeOf Specialty of every soldier id.
  */
-function TripRow({ trip, now, typeOf }: { trip: TripState; now: number; typeOf: Map<string, SoldierType> }) {
+function TripRow({
+  trip,
+  now,
+  typeOf,
+  nameOf,
+}: {
+  trip: TripState;
+  now: number;
+  typeOf: Map<string, SoldierType>;
+  nameOf: Map<string, string>;
+}) {
   const stalled = trip.status === "stalled";
   const crewTitle = CREW_TITLES[trip.purpose];
   return (
@@ -244,7 +270,7 @@ function TripRow({ trip, now, typeOf }: { trip: TripState; now: number; typeOf: 
         </span>
       </div>
       <p className="mt-0.5 text-slate-400">
-        {trip.unit_ids.join(", ")} · {trip.origin_id} → {trip.destination_id}
+        {trip.unit_ids.map((id) => nameOf.get(id) ?? id).join(", ")} · {trip.origin_id} → {trip.destination_id}
       </p>
       <p className="text-[11px] text-slate-500">
         {stalled ? "Sin ruta: reanudará cuando vuelva la conectividad." : `Ruta: ${trip.route.join(" → ")}`}

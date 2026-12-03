@@ -40,7 +40,12 @@ export type LogKind =
   | "repair_dispatched"
   | "repair_started"
   | "bridge_rebuilt"
-  | "engineers_returned";
+  | "engineers_returned"
+  | "flight_ordered"
+  | "flight_pickup"
+  | "flight_distribution"
+  | "flight_completed"
+  | "flight_cancelled";
 
 /** One line of the simulation log; `data` depends on `kind`. */
 export interface LogEntry {
@@ -111,6 +116,40 @@ export interface RosterSoldier {
   /** GE vertex where it stands; null while in transit. */
   location_id: string | null;
   trip_id: string | null;
+  /** Active helicopter operation, including the approach to pickup. */
+  flight_id: string | null;
+}
+
+/** Configured helicopter and its current position and use count. */
+export interface HelicopterState {
+  id: string;
+  status: "available" | "in_flight" | "exhausted";
+  speed: number;
+  cost: number;
+  uses_remaining: number;
+  max_uses: number;
+  current_vertex_id: string;
+  target_vertex_id: string | null;
+  flight_id: string | null;
+  x: number;
+  y: number;
+}
+
+/** Active helicopter operation, including all planned distribution stops. */
+export interface FlightState {
+  id: string;
+  helicopter_id: string;
+  status: "approaching" | "in_flight" | "returning";
+  unit_ids: string[];
+  onboard_ids: string[];
+  origin_id: string;
+  destination_id: string;
+  route: string[];
+  next_vertex_id: string | null;
+  arrival_time: number | null;
+  planned_tower_ids: string[];
+  x: number;
+  y: number;
 }
 
 /** Why a group travels over GE. */
@@ -201,6 +240,8 @@ export interface SimulationState {
   bridges: BridgeState[];
   repairs: RepairSettings;
   trips: TripState[];
+  helicopters: HelicopterState[];
+  flights: FlightState[];
   /** Entries produced by the last advance. */
   new_log: LogEntry[];
   /** Latest entries of the whole log. */

@@ -28,9 +28,11 @@ class SoldierRosterResponse(BaseModel):
     status: str
     location_id: Optional[str]
     trip_id: Optional[str]
+    flight_id: Optional[str]
 
     @classmethod
-    def from_entity(cls, soldier: Soldier, trip_id: Optional[str]) -> "SoldierRosterResponse":
+    def from_entity(cls, soldier: Soldier, trip_id: Optional[str],
+                    flight_id: Optional[str] = None) -> "SoldierRosterResponse":
         """Build the response from a core soldier.
 
         Receives:
@@ -45,4 +47,5 @@ class SoldierRosterResponse(BaseModel):
             status=soldier.get_status().value,
             location_id=soldier.get_location_id(),
             trip_id=trip_id,
+            flight_id=flight_id,
         )

@@ -24,7 +24,7 @@
       { "id": "e03", "v1": "P2", "v2": "P3", "connection_type": "path", "foot_time": 10, "moto_time": 4 },
       { "id": "e04", "v1": "P3", "v2": "H1", "connection_type": "path", "foot_time": 8, "moto_time": 3 },
       { "id": "e05", "v1": "P1", "v2": "T1", "connection_type": "path", "foot_time": 7, "moto_time": 4 },
-      { "id": "e06", "v1": "P1", "v2": "T2", "connection_type": "bridge", "foot_time": 8, "moto_time": 3, "max_resistance": 4 },
+      { "id": "e06", "v1": "P1", "v2": "T2", "connection_type": "bridge", "foot_time": 8, "moto_time": 3, "max_resistance": 1 },
       { "id": "e07", "v1": "P2", "v2": "T3", "connection_type": "path", "foot_time": 7, "moto_time": 3 },
       { "id": "e08", "v1": "P3", "v2": "T4", "connection_type": "bridge", "foot_time": 6, "moto_time": 2, "max_resistance": 3 },
       { "id": "e09", "v1": "T1", "v2": "T2", "connection_type": "path", "foot_time": 6 },
@@ -86,12 +86,16 @@
     "reference_time": 15,
     "danger_alpha": 0.5,
     "height_beta": 0.1,
-    "bridge_rebuild_time": 20,
+    "bridge_rebuild_time": 5,
     "bridge_rebuild_people": 2,
     "engineer_cost": 100,
     "initial_budget": 1500,
     "time_limit": 300,
-    "combat_interval": 0.1
+    "combat_interval": 0.1,
+    "helicopter_count": 2,
+    "helicopter_speed": 10,
+    "helicopter_cost": 100,
+    "helicopter_max_uses": 3
   },
   "convoy": {
     "tank": 2,

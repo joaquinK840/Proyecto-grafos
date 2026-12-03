@@ -28,6 +28,8 @@ class LogKind(Enum):
         REPAIR_STARTED: the crew reached the bridge and started working.
         BRIDGE_REBUILT: the bridge got its maximum resistance back.
         ENGINEERS_RETURNED: a crew is back at the base and available.
+        FLIGHT_ORDERED / FLIGHT_PICKUP / FLIGHT_DISTRIBUTION /
+        FLIGHT_COMPLETED / FLIGHT_CANCELLED: helicopter operation progress.
     """
 
     SIMULATION_STARTED = "simulation_started"
@@ -49,3 +51,8 @@ class LogKind(Enum):
     REPAIR_STARTED = "repair_started"
     BRIDGE_REBUILT = "bridge_rebuilt"
     ENGINEERS_RETURNED = "engineers_returned"
+    FLIGHT_ORDERED = "flight_ordered"
+    FLIGHT_PICKUP = "flight_pickup"
+    FLIGHT_DISTRIBUTION = "flight_distribution"
+    FLIGHT_COMPLETED = "flight_completed"
+    FLIGHT_CANCELLED = "flight_cancelled"

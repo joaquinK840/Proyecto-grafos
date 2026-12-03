@@ -7,6 +7,25 @@ export const SOLDIER_LABELS: Record<SoldierType, string> = {
   artillery: "Artillero",
 };
 
+const SOLDIER_TYPES: SoldierType[] = ["infantry", "sniper", "artillery"];
+
+/** Show a soldier in Spanish without repeating its English type in the id. */
+export function formatSoldierName(type: SoldierType, id: string): string {
+  const number = id.match(/-(\d+)$/)?.[1];
+  return number ? `${SOLDIER_LABELS[type]} ${number}` : SOLDIER_LABELS[type];
+}
+
+/** Translate a generated soldier id such as `infantry-01` for the interface. */
+export function formatSoldierId(id: string): string {
+  const type = SOLDIER_TYPES.find((soldierType) => id.startsWith(`${soldierType}-`));
+  return type ? formatSoldierName(type, id) : id;
+}
+
+/** Use singular wording for one soldier and plural for every other count. */
+export function formatSoldierCount(count: number): string {
+  return `${count} ${count === 1 ? "soldado" : "soldados"}`;
+}
+
 /** One buyable specialty as the interface shows it (table of point 5). */
 export interface SoldierOption {
   type: SoldierType;

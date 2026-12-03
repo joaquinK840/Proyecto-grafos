@@ -7,6 +7,7 @@ if __package__.startswith("backend."):
     from ..core.simulacion.simulation_errors import SimulationStateError
     from ..core.torre.tower_errors import TowerCapacityError
     from ..core.traslado.transport_errors import TransportRejectedError
+    from ..core.vuelo.flight_errors import FlightRejectedError
     from ..domain.scenario_errors import ScenarioNotLoadedError, ScenarioValidationError
     from ..domain.simulation_errors import SimulationNotCreatedError
 else:
@@ -15,6 +16,7 @@ else:
     from core.simulacion.simulation_errors import SimulationStateError
     from core.torre.tower_errors import TowerCapacityError
     from core.traslado.transport_errors import TransportRejectedError
+    from core.vuelo.flight_errors import FlightRejectedError
     from domain.scenario_errors import ScenarioNotLoadedError, ScenarioValidationError
     from domain.simulation_errors import SimulationNotCreatedError
 
@@ -22,13 +24,14 @@ else:
 # Domain exception -> HTTP status code. Adding a new error only needs a row.
 _STATUS_BY_ERROR = {
     VertexNotFoundError: status.HTTP_404_NOT_FOUND,
-    ScenarioValidationError: status.HTTP_422_UNPROCESSABLE_CONTENT,
+    ScenarioValidationError: status.HTTP_422_UNPROCESSABLE_ENTITY,
     ScenarioNotLoadedError: status.HTTP_409_CONFLICT,
     SimulationNotCreatedError: status.HTTP_409_CONFLICT,
     SimulationStateError: status.HTTP_409_CONFLICT,
     TowerCapacityError: status.HTTP_409_CONFLICT,
     InsufficientBudgetError: status.HTTP_409_CONFLICT,
     TransportRejectedError: status.HTTP_409_CONFLICT,
+    FlightRejectedError: status.HTTP_409_CONFLICT,
 }
 
 

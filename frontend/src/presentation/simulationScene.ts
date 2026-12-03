@@ -1,7 +1,8 @@
 import type { ElevatedGraphData, MazeGraphData } from "../types/graph";
 import type { CanvasLink, CanvasNode, CanvasScene, LegendItem } from "../types/graphView";
 import type { SimulationState } from "../types/simulation";
-import { convoySprite, SOLDIER_SPRITES } from "./unitSprites";
+import { formatSoldierCount, formatSoldierName } from "./soldierCatalog";
+import { convoySprite, HELICOPTER_SPRITE, SOLDIER_SPRITES } from "./unitSprites";
 import { POSITION_STYLES } from "./elevatedGraphView";
 import { ROLE_STYLES } from "./mazeGraphView";
 import { mazeNodeKey, towerNodeKey } from "./towerPlanView";
@@ -14,6 +15,8 @@ export const CONVOY_NODE_KEY = "convoy";
 
 /** Canvas key of the marker of a ground transport. */
 export const tripNodeKey = (tripId: string) => `trip:${tripId}`;
+/** Canvas key of a helicopter flight marker. */
+export const flightNodeKey = (flightId: string) => `flight:${flightId}`;
 
 const LEGEND: LegendItem[] = [
   { kind: "node", tone: "base", label: "Base" },
@@ -21,11 +24,13 @@ const LEGEND: LegendItem[] = [
   { kind: "node", tone: "convoy", label: "Convoy" },
   { kind: "node", tone: "troop", label: "Traslado en curso" },
   { kind: "node", tone: "troop-stalled", label: "Traslado detenido" },
+  { kind: "node", tone: "helicopter", label: "Helicóptero" },
   { kind: "node", tone: "crew", label: "Cuadrilla de ingenieros" },
   { kind: "link", tone: "bridge", label: "Puente (resistencia actual/máx)" },
   { kind: "link", tone: "bridge", available: false, label: "Puente destruido" },
   { kind: "link", tone: "path", emphasis: "march", label: "Tramo del traslado" },
   { kind: "link", tone: "path", emphasis: "march-route", label: "Ruta restante del traslado" },
+  { kind: "link", tone: "path", emphasis: "march", label: "Tramo aéreo" },
   { kind: "link", tone: "corridor", emphasis: "focus", label: "Corredor actual" },
   { kind: "link", tone: "corridor", emphasis: "highlight", label: "Ruta planificada" },
   { kind: "link", tone: "corridor", emphasis: "covered", label: "Recorrido" },
@@ -84,6 +89,12 @@ export function buildSimulationScene(
   const tripLegs = new Set(state.trips.map((trip) => trip.edge_id).filter((id): id is string => id !== null));
   const tripRoutes = new Set(state.trips.flatMap((trip) => [...consecutivePairs(trip.route.slice(1))]));
   const soldierTypes = new Map(state.soldiers.map((soldier) => [soldier.id, soldier.type]));
+  const soldierNames = new Map(
+    state.soldiers.map((soldier) => [
+      soldier.id,
+      formatSoldierName(soldier.type, soldier.id),
+    ]),
+  );
   const waiting = new Map<string, number>();
   for (const soldier of state.soldiers) {
     if (soldier.status === "at_base" || soldier.status === "at_position") {
@@ -96,6 +107,9 @@ export function buildSimulationScene(
     const tower = towers.get(vertex.id);
     const isBase = vertex.position_type === "base";
     const idle = waiting.get(vertex.id) ?? 0;
+    const waitingLabel = formatSoldierCount(idle);
+    const baseLabel = `${waitingLabel} ${idle === 1 ? "listo" : "listos"}`;
+    const positionLabel = `${waitingLabel} esperando`;
     return {
       id: towerNodeKey(vertex.id),
       x: vertex.x,
@@ -104,11 +118,11 @@ export function buildSimulationScene(
       label: vertex.id,
       sublabel: tower?.soldiers.length
         ? tower.soldiers.map((soldier) => SOLDIER_LETTER[soldier.type]).join("·")
-        : isBase ? `Base${idle ? ` · ${idle} listos` : ""}` : idle ? `${idle} esperando` : undefined,
+        : isBase ? `Base${idle ? ` · ${baseLabel}` : ""}` : idle ? positionLabel : undefined,
       badge: tower?.soldiers.length || idle || undefined,
       tooltip: tower
         ? `Torre ${vertex.id} · ${tower.soldiers.length}/3 soldados · ${tower.reservations.length} en camino`
-        : `${vertex.id} · ${POSITION_STYLES[vertex.position_type].label} · ${idle} soldados`,
+        : `${vertex.id} · ${POSITION_STYLES[vertex.position_type].label} · ${waitingLabel}`,
       dimmed: !tower && !isBase && idle === 0,
       size: tower || isBase ? "large" : "small",
     };
@@ -125,10 +139,37 @@ export function buildSimulationScene(
       tone: stalled ? "troop-stalled" : isCrew ? "crew" : "troop",
       label: isCrew
         ? `Ingenieros (${trip.unit_ids.length})`
-        : trip.unit_ids.length === 2 ? "2 soldados" : trip.unit_ids[0],
+        : trip.unit_ids.length === 2
+          ? "2 soldados"
+          : soldierNames.get(trip.unit_ids[0]) ?? trip.unit_ids[0],
       sublabel: stalled ? `detenido → ${trip.destination_id}` : `→ ${trip.destination_id}`,
-      tooltip: `${trip.id} · ${trip.mode === "moto" ? "moto" : "a pie"} · ${trip.unit_ids.join(", ")}`,
+      tooltip:
+        `${trip.id} · ${trip.mode === "moto" ? "moto" : "a pie"} · ` +
+        `${trip.unit_ids.map((id) => soldierNames.get(id) ?? id).join(", ")}`,
       icon: firstType ? SOLDIER_SPRITES[firstType] : undefined,
+      size: "normal",
+    };
+  });
+  const flightNodes: CanvasNode[] = state.flights.map((flight) => {
+    const flightNumber = flight.id.slice(flight.id.lastIndexOf("-") + 1);
+    const helicopterNumber = flight.helicopter_id.slice(flight.helicopter_id.lastIndexOf("-") + 1);
+    const status = flight.status === "approaching"
+      ? "recogida"
+      : flight.status === "returning" ? "retorno" : "despliegue";
+    const passengers = flight.unit_ids
+      .map((id) => soldierNames.get(id) ?? "Soldado")
+      .join(", ");
+    const passengerCount = flight.unit_ids.length;
+    return {
+      id: flightNodeKey(flight.id),
+      x: flight.x,
+      y: flight.y,
+      tone: "helicopter",
+      label: `Vuelo ${flightNumber}`,
+      sublabel: `${formatSoldierCount(passengerCount)} · ${status}`,
+      tooltip: `Vuelo ${flightNumber} · Helicóptero ${helicopterNumber} · ${passengers} · ruta ${flight.route.join(" → ")}`,
+      badge: flight.unit_ids.length,
+      icon: HELICOPTER_SPRITE,
       size: "normal",
     };
   });
@@ -195,10 +236,21 @@ export function buildSimulationScene(
         emphasis,
       };
     }),
+    ...state.flights
+      .filter((flight) => flight.next_vertex_id !== null)
+      .map((flight) => ({
+        id: `flight-leg:${flight.id}`,
+        source: flightNodeKey(flight.id),
+        target: towerNodeKey(String(flight.next_vertex_id)),
+        tone: "path" as const,
+        label: "",
+        available: true,
+        emphasis: "march" as const,
+      })),
   ];
 
   return {
-    nodes: [...gmNodes, ...geNodes, ...tripNodes, convoyNode],
+    nodes: [...gmNodes, ...geNodes, ...tripNodes, ...flightNodes, convoyNode],
     links,
     circles: state.towers
       .filter((tower) => tower.soldiers.length > 0)

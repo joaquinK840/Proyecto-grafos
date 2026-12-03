@@ -11,6 +11,8 @@ if __package__.startswith("backend."):
     from .soldier_roster_schema import SoldierRosterResponse
     from .tower_state_schema import TowerStateResponse
     from .trip_state_schema import TripStateResponse
+    from .flight_state_schema import FlightStateResponse
+    from .helicopter_state_schema import HelicopterStateResponse
 else:
     from core.simulacion.simulation import Simulation
     from schemas.bridge_state_schema import BridgeStateResponse
@@ -22,6 +24,8 @@ else:
     from schemas.soldier_roster_schema import SoldierRosterResponse
     from schemas.tower_state_schema import TowerStateResponse
     from schemas.trip_state_schema import TripStateResponse
+    from schemas.flight_state_schema import FlightStateResponse
+    from schemas.helicopter_state_schema import HelicopterStateResponse
 
 # How many of the latest log entries are returned with every state.
 RECENT_LOG_SIZE = 100
@@ -46,6 +50,8 @@ class SimulationStateResponse(BaseModel):
         bridges: GE bridges with resistance, queue place and repair.
         repairs: reconstruction rules and missing engineers.
         trips: active ground trips (soldier transports and crew walks).
+        helicopters: configured aircraft and their usage state.
+        flights: active helicopter operations.
         new_log: entries produced by the last advance (empty otherwise).
         recent_log: the latest entries of the whole log.
     """
@@ -66,6 +72,8 @@ class SimulationStateResponse(BaseModel):
     bridges: list[BridgeStateResponse]
     repairs: RepairSettingsResponse
     trips: list[TripStateResponse]
+    helicopters: list[HelicopterStateResponse]
+    flights: list[FlightStateResponse]
     new_log: list[LogEntryResponse]
     recent_log: list[LogEntryResponse]
 
@@ -88,6 +96,13 @@ class SimulationStateResponse(BaseModel):
         convoy_position = simulation.get_convoy().position(now)
         trips = simulation.get_trips()
         trip_of = {unit.get_id(): trip.get_id() for trip in trips for unit in trip.get_units()}
+        flights = simulation.get_flights()
+        flight_of = {
+            soldier.get_id(): flight.get_id()
+            for flight in flights
+            for soldier in flight.get_passengers()
+            if flight.has_soldier_in_operation(soldier.get_id())
+        }
         jobs = simulation.get_jobs()
         job_of_engineer = {e.get_id(): job.get_id() for job in jobs for e in job.get_engineers()}
         job_of_bridge = {job.get_bridge().get_id(): job for job in jobs}
@@ -114,7 +129,9 @@ class SimulationStateResponse(BaseModel):
                 for tower in simulation.get_towers()
             ],
             soldiers=[
-                SoldierRosterResponse.from_entity(soldier, trip_of.get(soldier.get_id()))
+                SoldierRosterResponse.from_entity(
+                    soldier, trip_of.get(soldier.get_id()), flight_of.get(soldier.get_id()),
+                )
                 for soldier in simulation.get_soldiers()
             ],
             engineers=[
@@ -132,6 +149,11 @@ class SimulationStateResponse(BaseModel):
             ],
             repairs=RepairSettingsResponse.from_entity(simulation),
             trips=[TripStateResponse.from_entity(trip, now) for trip in trips],
+            helicopters=[
+                HelicopterStateResponse.from_entity(helicopter, now)
+                for helicopter in simulation.get_helicopters()
+            ],
+            flights=[FlightStateResponse.from_entity(flight, now) for flight in flights],
             new_log=[LogEntryResponse.from_entity(entry) for entry in new_entries],
             recent_log=[
                 LogEntryResponse.from_entity(entry)

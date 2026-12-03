@@ -1,3 +1,5 @@
+from typing import Optional
+
 if __package__.startswith("backend."):
     from .logical_clock import LogicalClock
     from .log_entry import LogEntry
@@ -10,6 +12,7 @@ if __package__.startswith("backend."):
     from .funciones.recruit_engineer import recruit_engineer
     from .funciones.recruit_soldier import recruit_soldier
     from .funciones.order_transport import order_transport
+    from .funciones.order_flight import order_flight
     from .funciones.retry_stalled_trips import retry_stalled_trips
     from .funciones.start_simulation import start_simulation
     from .funciones.advance_simulation import advance_simulation
@@ -26,6 +29,7 @@ else:
     from core.simulacion.funciones.recruit_engineer import recruit_engineer
     from core.simulacion.funciones.recruit_soldier import recruit_soldier
     from core.simulacion.funciones.order_transport import order_transport
+    from core.simulacion.funciones.order_flight import order_flight
     from core.simulacion.funciones.retry_stalled_trips import retry_stalled_trips
     from core.simulacion.funciones.start_simulation import start_simulation
     from core.simulacion.funciones.advance_simulation import advance_simulation
@@ -46,7 +50,8 @@ class Simulation:
 
     def __init__(self, maze, elevated, towers: list, convoy, budget, alpha: float, beta: float,
                  combat_interval: float, time_limit: float,
-                 repairs: RepairSettings = RepairSettings()):
+                 repairs: RepairSettings = RepairSettings(),
+                 helicopters: Optional[list] = None):
         """Create a confrontation in SETUP state (clock stopped at 0).
 
         Receives:
@@ -60,6 +65,7 @@ class Simulation:
             combat_interval: seconds between combat updates (> 0).
             time_limit: seconds until victory by resistance (> 0).
             repairs: RepairSettings (rebuild time, crew size, engineer cost).
+            helicopters: configured aircraft, positioned at the base.
         Returns:
             None.
         Raises:
@@ -84,6 +90,11 @@ class Simulation:
         self._soldiers = {}
         self._trips = {}
         self._trip_counter = 0
+        self._helicopters = {
+            helicopter.get_id(): helicopter for helicopter in (helicopters or [])
+        }
+        self._flights = {}
+        self._flight_counter = 0
         self._repairs = repairs
         self._engineers = {}
         self._repair_queue = queue()
@@ -202,6 +213,34 @@ class Simulation:
             list[Trip]: moving or stalled, in order of creation.
         """
         return list(self._trips.values())
+
+    def get_helicopters(self) -> list:
+        """Return every helicopter assigned to this confrontation."""
+        return list(self._helicopters.values())
+
+    def find_helicopter(self, helicopter_id: str):
+        """Return a configured helicopter by id, if it exists."""
+        return self._helicopters.get(helicopter_id)
+
+    def get_flights(self) -> list:
+        """Return helicopter operations that have not completed."""
+        return list(self._flights.values())
+
+    def find_flight(self, flight_id: str):
+        """Return an active flight by id."""
+        return self._flights.get(flight_id)
+
+    def find_soldier(self, soldier_id: str):
+        """Return a bought soldier by id, if it exists."""
+        return self._soldiers.get(soldier_id)
+
+    def find_flight_for_soldier(self, soldier_id: str):
+        """Return the active flight that currently owns a soldier."""
+        return next(
+            (flight for flight in self._flights.values()
+             if flight.has_soldier_in_operation(soldier_id)),
+            None,
+        )
 
     def find_trip(self, trip_id: str):
         """Return an active transport by id.
@@ -373,6 +412,11 @@ class Simulation:
         """
         return order_transport(self, origin_id, destination_id, mode, soldier_ids)
 
+    def order_flight(self, helicopter_id: str, origin_id: str, destination_id: str,
+                     soldier_ids: list):
+        """Order a helicopter pickup, distribution and return operation."""
+        return order_flight(self, helicopter_id, origin_id, destination_id, soldier_ids)
+
     def retry_stalled_trips(self) -> list:
         """Retry the transports stopped without a route.
 
@@ -459,6 +503,14 @@ class Simulation:
         """
         self._trips[trip.get_id()] = trip
 
+    def register_flight(self, flight) -> None:
+        """Add a validated, active helicopter operation."""
+        self._flights[flight.get_id()] = flight
+
+    def drop_flight(self, flight_id: str) -> None:
+        """Forget a completed or cancelled flight."""
+        self._flights.pop(flight_id, None)
+
     def drop_trip(self, trip_id: str) -> None:
         """Forget a finished transport.
 
@@ -528,6 +580,11 @@ class Simulation:
         """
         self._trip_counter += 1
         return f"trip-{self._trip_counter:02d}"
+
+    def next_flight_id(self) -> str:
+        """Return a new unique flight identifier."""
+        self._flight_counter += 1
+        return f"flight-{self._flight_counter:02d}"
 
     def record(self, entry: LogEntry) -> None:
         """Append an entry to the log.

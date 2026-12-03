@@ -9,6 +9,14 @@ export interface TransportOrder {
   soldierIds: string[];
 }
 
+/** A helicopter operation. The backend reserves the full distribution plan. */
+export interface FlightOrder {
+  helicopterId: string;
+  originId: string;
+  destinationId: string;
+  soldierIds: string[];
+}
+
 /** HTTP calls for the confrontation driven by the logical clock. */
 export const simulationApi = {
   /** Create (or restart) the confrontation from the loaded scenario. */
@@ -58,6 +66,18 @@ export const simulationApi = {
         origin_id: order.originId,
         destination_id: order.destinationId,
         mode: order.mode,
+        soldier_ids: order.soldierIds,
+      }),
+    }),
+
+  /** Order a flight, including the empty approach and return to base. */
+  orderFlight: (order: FlightOrder) =>
+    request<SimulationState>("/simulation/flights", {
+      method: "POST",
+      body: JSON.stringify({
+        helicopter_id: order.helicopterId,
+        origin_id: order.originId,
+        destination_id: order.destinationId,
         soldier_ids: order.soldierIds,
       }),
     }),

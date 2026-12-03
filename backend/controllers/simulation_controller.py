@@ -2,12 +2,14 @@ from fastapi import APIRouter, status
 
 if __package__.startswith("backend."):
     from ..schemas.advance_schema import AdvanceRequest
+    from ..schemas.flight_order_schema import FlightOrderRequest
     from ..schemas.recruit_soldier_schema import RecruitSoldierRequest
     from ..schemas.simulation_state_schema import SimulationStateResponse
     from ..schemas.transport_order_schema import TransportOrderRequest
     from ..service.simulation.simulation import simulation_service
 else:
     from schemas.advance_schema import AdvanceRequest
+    from schemas.flight_order_schema import FlightOrderRequest
     from schemas.recruit_soldier_schema import RecruitSoldierRequest
     from schemas.simulation_state_schema import SimulationStateResponse
     from schemas.transport_order_schema import TransportOrderRequest
@@ -82,6 +84,18 @@ def order_transport(payload: TransportOrderRequest):
     """
     simulation, new_entries = simulation_service.order_transport(
         payload.origin_id, payload.destination_id, payload.mode, payload.soldier_ids,
+    )
+    return SimulationStateResponse.from_entity(simulation, new_entries)
+
+
+@router.post("/flights", response_model=SimulationStateResponse)
+def order_flight(payload: FlightOrderRequest):
+    """Authorize a helicopter operation, including excess distribution."""
+    simulation, new_entries = simulation_service.order_flight(
+        payload.helicopter_id,
+        payload.origin_id,
+        payload.destination_id,
+        payload.soldier_ids,
     )
     return SimulationStateResponse.from_entity(simulation, new_entries)
 

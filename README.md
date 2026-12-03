@@ -49,9 +49,9 @@ Tailwind CSS.
 - [x] Implementar navegación reactiva.
 - [x] Implementar puentes dinámicos y reconstrucción con ingenieros (punto 8).
 - [x] Implementar transporte terrestre (punto 7).
-- [ ] Implementar transporte aéreo (punto 9).
+- [x] Implementar transporte aéreo y distribución de excedentes (punto 9).
 - [x] Implementar compra con presupuesto, reservas de torres y reloj lógico.
-- [ ] Usar el presupuesto reservado en los vuelos (punto 9).
+- [x] Reservar y cobrar el costo de cada operación aérea (punto 9).
 - [x] Implementar condiciones de finalización.
 - [ ] Añadir dos escenarios JSON documentados.
 - [ ] Añadir manual técnico y manual de usuario.
@@ -190,6 +190,8 @@ Proyecto-grafos/
 │   │   │   │                   # EnemyUnit, EnemyType, EnemyStats, ENEMY_CATALOG (punto 6)
 │   │   │   └── funciones/      # build_convoy_units (ids con ceros)
 │   │   ├── presupuesto/        # Budget (disponible y reservado, nunca negativo), errores
+│   │   ├── helicoptero/        # Helicopter, disponibilidad, velocidad, costo y usos
+│   │   ├── vuelo/              # Flight, itinerario, planificación y validación aérea
 │   │   ├── ingeniero/          # Engineer, EngineerStatus (cuadrillas de reparación, solo a pie)
 │   │   ├── reparacion/         # RepairJob, RepairStatus, RepairSettings
 │   │   │   └── funciones/      # choose_repair_site, next_repairable (cola FIFO), missing_engineers
@@ -198,13 +200,13 @@ Proyecto-grafos/
 │   │   │   └── funciones/      # validate_transport_request, find_ground_route, continue_trip
 │   │   ├── simulacion/         # Simulation, LogicalClock (agenda sobre MinHeap), EventKind,
 │   │   │   │                   # ScheduledEvent, SimulationStatus, LogEntry, LogKind, errores
-│   │   │   └── funciones/      # start/advance_simulation, handle_combat_tick,
+│   │   │   └── funciones/      # start/advance_simulation, handle_combat_tick, handle_flight_arrival,
 │   │   │                       # handle_troop_arrival, handle_convoy_arrival, handle_time_limit,
 │   │   │                       # recruit_soldier, order_transport, retry_stalled_trips,
 │   │   │                       # schedule_trip_arrival, arrive_* (según el propósito del viaje),
 │   │   │                       # recruit_engineer, on_bridge_destroyed, dispatch_repairs,
 │   │   │                       # start_repair_work, handle_bridge_rebuilt, send_crew_home,
-│   │   │                       # finish_repair_job
+│   │   │                       # finish_repair_job, order_flight, cancel_active_flights
 │   │   ├── navegacion/         # NavigationDecision
 │   │   │   └── funciones/      # danger_rate D(q), corridor_danger P(e), build_danger_weights w(e),
 │   │   │                       # choose_next_corridor (anti-retroceso), plan_next_move
@@ -221,7 +223,8 @@ Proyecto-grafos/
     └── src/
         ├── components/
         │   ├── forms/
-        │   └── graph/
+        │   ├── graph/
+        │   └── simulation/     # controles, transporte terrestre y vuelos
         ├── hooks/
         ├── pages/
         ├── services/
@@ -264,10 +267,11 @@ Proyecto-grafos/
 | `GET` | `/api/graphs/ge/spanning-tree?mode={foot\|moto}` | Árbol de expansión mínima T_E desde la base (Prim; `foot` por defecto) |
 | `GET` | `/api/graphs/ge/tower-plan` | Selección iterativa de torres: torres elegidas, corredores vigilados, cobertura total y árbol |
 | `POST` | `/api/simulation` | Crea o reinicia el enfrentamiento desde el escenario cargado (torres del plan, convoy del JSON, reloj en 0) |
-| `GET` | `/api/simulation` | Estado actual: tiempo, resultado, presupuesto, convoy, torres (con reservas), soldados, traslados y bitácora (409 si no hay o si cambió el escenario) |
+| `GET` | `/api/simulation` | Estado actual: tiempo, resultado, presupuesto, convoy, torres, soldados, helicópteros, vuelos, traslados y bitácora (409 si no hay o si cambió el escenario) |
 | `POST` | `/api/simulation/soldiers` | Compra `{soldier_type}` con el presupuesto; el soldado aparece en la base (409 si no alcanza) |
 | `POST` | `/api/simulation/engineers` | Compra un ingeniero (costo `engineer_cost`); aparece en la base y entra a la cola automática de reparación de puentes |
 | `POST` | `/api/simulation/transports` | Traslado terrestre `{origin_id, destination_id, mode, soldier_ids}`: a pie 1 soldado, en moto 1 o 2 (409 con el motivo si falla una comprobación; el estado no cambia) |
+| `POST` | `/api/simulation/flights` | Vuelo `{helicopter_id, origin_id, destination_id, soldier_ids}`: hasta 4 soldados, reserva presupuesto y cupos, distribuye excedentes y regresa a la base |
 | `POST` | `/api/simulation/start` | Inicia el reloj lógico |
 | `POST` | `/api/simulation/advance` | Avanza `{seconds}` segundos lógicos (0 < s ≤ 60) y devuelve lo ocurrido en `new_log` |
 
@@ -303,8 +307,22 @@ Campos principales:
 - `base_id`: identificador único de la base GE.
 - `entry_id`: identificador único de entrada GM.
 - `exit_id`: identificador único de salida GM.
-- `parameters`: límite de torres, peligro, resistencia, presupuesto y tiempo.
+- `parameters`: límite de torres, peligro, resistencia, presupuesto, tiempo y flota aérea.
+- `parameters.helicopter_count`: helicópteros disponibles (entero > 0).
+- `parameters.helicopter_speed`: velocidad en unidades de coordenadas por segundo (> 0).
+- `parameters.helicopter_cost`: costo fijo entero por operación (>= 0).
+- `parameters.helicopter_max_uses`: usos máximos por helicóptero (entero > 0).
 - `convoy`: cantidades iniciales de tanques, camiones y robots.
+
+### Transporte aéreo (punto 9)
+
+- Se recogen de 1 a 4 soldados presentes en cualquier posición GE. La recogida queda bloqueada para otros traslados mientras el helicóptero se aproxima.
+- Cada operación reserva el costo y los cupos de todas las torres asignadas al autorizarse. El costo se compromete al completar el vuelo o si la simulación termina antes.
+- El helicóptero parte de la base, se desplaza vacío hasta la recogida y calcula cada tramo como distancia euclidiana / velocidad constante.
+- En la torre elegida inicialmente descarga los soldados con cupo reservado. Los excedentes se asignan por cercanía desde la parada anterior; los empates se resuelven por identificador.
+- Los soldados que no caben regresan a la base en la misma operación. Todos los tramos consumen un único uso.
+- Autorizar el vuelo no inicia el reloj: si la simulación está en preparación, pulsa **Reproducir** para ver el despliegue. El marcador celeste del helicóptero muestra el número de vuelo y sus pasajeros; la duración visible depende de la velocidad configurada.
+- Al terminar la simulación, los pasajeros ya recogidos regresan a la base, se liberan las reservas pendientes y el uso queda consumido. Si el helicóptero todavía iba vacío hacia la recogida, los soldados permanecen en su posición de origen.
 
 Invariantes validadas actualmente:
 
@@ -364,3 +382,13 @@ Fase 1 - Carga de escenarios
 - Verificado: npm run build
 - Verificado: npm run lint
 ```
+
+### Fase 9 - Transporte aéreo y distribución
+
+- Añadido: `backend/core/helicoptero/`, `backend/core/vuelo/` y sus validadores y planificador.
+- Añadido: eventos de llegada, cancelación segura al finalizar y ruta `POST /api/simulation/flights`.
+- Añadido: parámetros configurables de flota en ambos escenarios de ejemplo.
+- Añadido: estado de helicópteros y vuelos en la API, formulario aéreo y marcador animado en el plano.
+- Verificado: `python -m unittest backend.tests.test_flights -v`.
+- Verificado: `python -m unittest discover -s backend/tests -p "test_*.py" -v`.
+- Verificado: `npm run build` y `npm run lint` desde `frontend/`.

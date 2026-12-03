@@ -18,7 +18,8 @@ export type NodeTone =
   | "convoy"
   | "troop"
   | "troop-stalled"
-  | "crew";
+  | "crew"
+  | "helicopter";
 
 /** Visual category of an edge. */
 export type LinkTone = "path" | "bridge" | "corridor";

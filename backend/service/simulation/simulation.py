@@ -8,6 +8,7 @@ if __package__.startswith("backend."):
     from .funciones.advance_simulation import advance_simulation
     from .funciones.create_simulation import create_simulation
     from .funciones.order_transport import order_transport
+    from .funciones.order_flight import order_flight
     from .funciones.recruit_engineer import recruit_engineer
     from .funciones.recruit_soldier import recruit_soldier
     from .funciones.start_simulation import start_simulation
@@ -21,6 +22,7 @@ else:
     from service.simulation.funciones.advance_simulation import advance_simulation
     from service.simulation.funciones.create_simulation import create_simulation
     from service.simulation.funciones.order_transport import order_transport
+    from service.simulation.funciones.order_flight import order_flight
     from service.simulation.funciones.recruit_engineer import recruit_engineer
     from service.simulation.funciones.recruit_soldier import recruit_soldier
     from service.simulation.funciones.start_simulation import start_simulation
@@ -114,6 +116,13 @@ class SimulationService:
             entries produced by the order.
         """
         return order_transport(self.get(), origin_id, destination_id, mode, soldier_ids)
+
+    def order_flight(self, helicopter_id: str, origin_id: str, destination_id: str,
+                     soldier_ids: list) -> tuple:
+        """Authorize one helicopter pickup, distribution and return operation."""
+        return order_flight(
+            self.get(), helicopter_id, origin_id, destination_id, soldier_ids,
+        )
 
     def start(self) -> Simulation:
         """Start the logical clock.

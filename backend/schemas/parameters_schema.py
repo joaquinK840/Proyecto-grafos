@@ -22,6 +22,10 @@ class ExecutionParametersInput(BaseModel):
         time_limit: seconds until victory by resistance (> 0).
         combat_interval: seconds between two combat updates of the logical
             clock (> 0, 0.1 by default).
+        helicopter_count: number of aircraft available to the simulation.
+        helicopter_speed: flight speed in coordinate units per second.
+        helicopter_cost: fixed cost charged once per flight operation.
+        helicopter_max_uses: operations allowed per aircraft.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -36,3 +40,7 @@ class ExecutionParametersInput(BaseModel):
     initial_budget: int = Field(default=0, ge=0)
     time_limit: float = Field(default=300, gt=0)
     combat_interval: float = Field(default=0.1, gt=0)
+    helicopter_count: int = Field(default=1, gt=0)
+    helicopter_speed: float = Field(default=10, gt=0)
+    helicopter_cost: int = Field(default=100, ge=0)
+    helicopter_max_uses: int = Field(default=3, gt=0)

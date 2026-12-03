@@ -10,6 +10,7 @@ class EventKind(Enum):
             The event carries the repair job id.
         TROOP_ARRIVAL: a ground trip (soldiers or a repair crew) reaches the
             end of an edge. The event carries the trip id.
+        FLIGHT_ARRIVAL: a helicopter reaches a pickup, tower or base.
         CONVOY_ARRIVAL: the convoy reaches an intersection (exit check and
             next navigation decision).
         TIME_LIMIT: the time limit of the confrontation.
@@ -21,6 +22,7 @@ class EventKind(Enum):
     COMBAT_TICK = "combat_tick"
     BRIDGE_REBUILT = "bridge_rebuilt"
     TROOP_ARRIVAL = "troop_arrival"
+    FLIGHT_ARRIVAL = "flight_arrival"
     CONVOY_ARRIVAL = "convoy_arrival"
     TIME_LIMIT = "time_limit"
 
@@ -46,6 +48,7 @@ _PRIORITY = {
     EventKind.COMBAT_TICK: 0,
     EventKind.BRIDGE_REBUILT: 1,
     EventKind.TROOP_ARRIVAL: 2,
+    EventKind.FLIGHT_ARRIVAL: 2,
     EventKind.CONVOY_ARRIVAL: 3,
     EventKind.TIME_LIMIT: 4,
 }

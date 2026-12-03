@@ -66,7 +66,11 @@
     "engineer_cost": 100,
     "initial_budget": 1000,
     "time_limit": 300,
-    "combat_interval": 0.1
+    "combat_interval": 0.1,
+    "helicopter_count": 1,
+    "helicopter_speed": 10,
+    "helicopter_cost": 100,
+    "helicopter_max_uses": 3
   },
   "convoy": {
     "tank": 0,

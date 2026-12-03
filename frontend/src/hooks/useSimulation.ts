@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { simulationApi, type TransportOrder } from "../services/simulationApi";
+import { simulationApi, type FlightOrder, type TransportOrder } from "../services/simulationApi";
 import type { ScenarioSummary } from "../types/scenario";
 import type { LogEntry, SimulationState, SoldierType } from "../types/simulation";
 
@@ -141,6 +141,16 @@ export function useSimulation(summary: ScenarioSummary | null) {
       let accepted = false;
       await apply(async () => {
         const next = await simulationApi.orderTransport(order);
+        accepted = true;
+        return next;
+      }, "append");
+      return accepted;
+    },
+    /** Order an aircraft flight. */
+    orderFlight: async (order: FlightOrder) => {
+      let accepted = false;
+      await apply(async () => {
+        const next = await simulationApi.orderFlight(order);
         accepted = true;
         return next;
       }, "append");

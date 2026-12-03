@@ -56,6 +56,7 @@ class Soldier:
         self._tower_id: Optional[str] = None
         self._arrived_at: Optional[float] = None
         self._next_attack_at: Optional[float] = None
+        self._reserved_for_flight = False
 
     def get_id(self) -> str:
         """Return the soldier identifier.
@@ -110,7 +111,17 @@ class Soldier:
             bool: True unless it is already in transit (point 7: the
             availability of the soldiers is checked before accepting).
         """
-        return self._status is not SoldierStatus.IN_TRANSIT
+        return self._status is not SoldierStatus.IN_TRANSIT and not self._reserved_for_flight
+
+    def reserve_for_flight(self) -> None:
+        """Lock this soldier while a helicopter is approaching its position."""
+        if not self.is_available():
+            raise ValueError(f"soldier {self._id} is not available")
+        self._reserved_for_flight = True
+
+    def release_flight_reservation(self) -> None:
+        """Release a passenger staged at the pickup position."""
+        self._reserved_for_flight = False
 
     def get_tower_id(self) -> Optional[str]:
         """Return the tower where it is stationed.

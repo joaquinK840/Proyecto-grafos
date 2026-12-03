@@ -1,13 +1,14 @@
 import { Crosshair, Truck } from "lucide-react";
 import { formatNumber, formatSeconds } from "../../presentation/formatters";
-import { SOLDIER_LABELS } from "../../presentation/soldierCatalog";
+import { formatSoldierName } from "../../presentation/soldierCatalog";
 import { SOLDIER_SPRITES } from "../../presentation/unitSprites";
-import type { SoldierState, TowerState } from "../../types/simulation";
+import type { RosterSoldier, SoldierState, TowerState } from "../../types/simulation";
 import { Panel } from "../ui/Panel";
 import { UnitSprite } from "../ui/UnitSprite";
 
 interface TowerStatusPanelProps {
   towers: TowerState[];
+  soldiers: RosterSoldier[];
   /** Soldiers that fired during the last advance. */
   attackingSoldiers: string[];
 }
@@ -25,8 +26,14 @@ interface TowerStatusPanelProps {
  * @param props.towers Built towers with their soldiers.
  * @param props.attackingSoldiers Soldiers that attacked in the last advance.
  */
-export function TowerStatusPanel({ towers, attackingSoldiers }: TowerStatusPanelProps) {
+export function TowerStatusPanel({ towers, soldiers, attackingSoldiers }: TowerStatusPanelProps) {
   const firing = new Set(attackingSoldiers);
+  const soldierNames = new Map(
+    soldiers.map((soldier) => [
+      soldier.id,
+      formatSoldierName(soldier.type, soldier.id),
+    ]),
+  );
   const manned = towers.filter((tower) => tower.soldiers.length > 0 || tower.reservations.length > 0);
   const empty = towers.filter((tower) => tower.soldiers.length === 0 && tower.reservations.length === 0);
 
@@ -41,13 +48,18 @@ export function TowerStatusPanel({ towers, attackingSoldiers }: TowerStatusPanel
               </p>
               <ul className="space-y-2">
                 {tower.soldiers.map((soldier) => (
-                  <SoldierRow key={soldier.id} soldier={soldier} justFired={firing.has(soldier.id)} />
+                  <SoldierRow
+                    key={soldier.id}
+                    soldier={soldier}
+                    justFired={firing.has(soldier.id)}
+                  />
                 ))}
               </ul>
               {tower.reservations.length > 0 && (
                 <p className="mt-2 flex items-center gap-1.5 text-[11px] text-amber-200/90">
                   <Truck size={12} />
-                  En camino (lugar reservado): {tower.reservations.join(", ")}
+                  En camino (lugar reservado):{" "}
+                  {tower.reservations.map((id) => soldierNames.get(id) ?? id).join(", ")}
                 </p>
               )}
             </section>
@@ -77,10 +89,10 @@ function SoldierRow({ soldier, justFired }: { soldier: SoldierState; justFired: 
     <li className={`soldier-status ${justFired ? "is-firing" : ""}`}>
       <div className="flex items-center justify-between gap-2 text-xs">
         <span className="flex min-w-0 items-center gap-2 font-medium text-slate-100">
-          <UnitSprite src={SOLDIER_SPRITES[soldier.type]} alt={SOLDIER_LABELS[soldier.type]} size="md" />
+          <UnitSprite src={SOLDIER_SPRITES[soldier.type]} alt="" size="md" />
           <span>
             {justFired && <Crosshair size={12} className="mr-1 inline text-fuchsia-300" />}
-            {SOLDIER_LABELS[soldier.type]} <span className="text-slate-400">{soldier.id}</span>
+            {formatSoldierName(soldier.type, soldier.id)}
           </span>
         </span>
         <span className={`range-chip ${soldier.in_range ? "is-in" : ""}`}>
