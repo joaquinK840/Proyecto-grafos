@@ -15,8 +15,8 @@ class EventKind(Enum):
             next navigation decision).
         TIME_LIMIT: the time limit of the confrontation.
 
-    Future processes (flights) are added as new rows here and in the
-    handler table.
+    A new kind of process is a new row here and in the handler table
+    of ``advance_simulation``.
     """
 
     COMBAT_TICK = "combat_tick"

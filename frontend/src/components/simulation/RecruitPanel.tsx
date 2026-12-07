@@ -1,4 +1,4 @@
-import { Coins, UserPlus } from "lucide-react";
+import { UserPlus } from "lucide-react";
 import { formatNumber } from "../../presentation/formatters";
 import { SOLDIER_OPTIONS } from "../../presentation/soldierCatalog";
 import { ENGINEER_SPRITE, HELICOPTER_SPRITE, SOLDIER_SPRITES } from "../../presentation/unitSprites";
@@ -14,8 +14,6 @@ import { UnitSprite } from "../ui/UnitSprite";
 
 interface RecruitPanelProps {
   budget: BudgetState;
-  /** Rewards earned so far (already added to the available budget). */
-  rewards: number;
   baseId: string;
   /** Engineer cost, crew size and engineers waiting at the base. */
   repairs: RepairSettings;
@@ -32,14 +30,13 @@ interface RecruitPanelProps {
 /**
  * Purchase of soldiers, engineers and helicopters with the scenario budget.
  *
- * Shows the available and reserved money, one row per specialty with its
- * sprite and cost, and the engineers that rebuild destroyed bridges
+ * Shows one row per specialty with its sprite and cost (the money itself is
+ * in ``BudgetSummary``), and the engineers that rebuild destroyed bridges
  * (automatic repairs need `crew_size` of them at the base). A purchase the
  * money cannot cover is disabled here and rejected by the backend anyway
  * (no balance can become negative). Everything bought appears at the base.
  *
- * @param props.budget Available and reserved money.
- * @param props.rewards Rewards earned by destroying machines.
+ * @param props.budget Available money (to disable what it cannot pay).
  * @param props.baseId Base where the units appear.
  * @param props.repairs Engineer cost, crew size and engineers at the base.
  * @param props.soldierPurchaseCosts Prices of the soldier specialties.
@@ -52,7 +49,6 @@ interface RecruitPanelProps {
  */
 export function RecruitPanel({
   budget,
-  rewards,
   baseId,
   repairs,
   soldierPurchaseCosts,
@@ -68,11 +64,6 @@ export function RecruitPanel({
   const helicopterLimitReached = helicopterCount >= helicopterSettings.max_count;
   return (
     <Panel title="Comprar unidades" description={`Todo lo comprado aparece en la base ${baseId}.`}>
-      <div className="mb-3 grid grid-cols-3 gap-2 text-center">
-        <BudgetFigure label="Disponible" value={budget.available} highlight />
-        <BudgetFigure label="Reservado" value={budget.reserved} />
-        <BudgetFigure label="Recompensas" value={rewards} />
-      </div>
       <ul className="space-y-2">
         {SOLDIER_OPTIONS.map((option) => {
           const cost = soldierPurchaseCosts[option.type];
@@ -156,21 +147,3 @@ export function RecruitPanel({
   );
 }
 
-/**
- * One amount of the budget summary.
- *
- * @param props.label Name of the amount.
- * @param props.value Money.
- * @param props.highlight Draw it as the main figure.
- */
-function BudgetFigure({ label, value, highlight = false }: { label: string; value: number; highlight?: boolean }) {
-  return (
-    <div className="rounded-lg border border-slate-700/60 bg-slate-800/40 px-2 py-1.5">
-      <p className="text-[10.5px] uppercase tracking-wide text-slate-400">{label}</p>
-      <p className={`flex items-center justify-center gap-1 text-sm font-semibold tabular-nums ${highlight ? "text-amber-200" : "text-slate-200"}`}>
-        {highlight && <Coins size={13} />}
-        {formatNumber(value)}
-      </p>
-    </div>
-  );
-}

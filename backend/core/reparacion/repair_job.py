@@ -81,6 +81,15 @@ class RepairJob:
         """
         return list(self._engineers)
 
+    def get_engineer_ids(self) -> list:
+        """Return the ids of the crew.
+
+        Receives: nothing.
+        Returns:
+            list[str]: engineer ids, for logs and API views.
+        """
+        return [engineer.get_id() for engineer in self._engineers]
+
     def get_status(self) -> RepairStatus:
         """Return the stage of the job.
 

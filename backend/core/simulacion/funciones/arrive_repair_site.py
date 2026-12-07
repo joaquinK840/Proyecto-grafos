@@ -18,6 +18,6 @@ def arrive_repair_site(simulation, trip, vertex, time: float) -> None:
         Delegates to ``start_repair_work``: the reconstruction time counts
         from the crew arrival.
     """
-    job = simulation.find_job(trip.get_job_id())
+    job = simulation.get_repairs().get_jobs().find(trip.get_job_id())
     if job is not None:
         start_repair_work(simulation, job, time)

@@ -1,7 +1,9 @@
 if __package__.startswith("backend."):
     from .budget_errors import InsufficientBudgetError
+    from ...utils.number_validator import validate_non_negative_int
 else:
     from core.presupuesto.budget_errors import InsufficientBudgetError
+    from utils.number_validator import validate_non_negative_int
 
 
 class Budget:
@@ -12,9 +14,10 @@ class Budget:
         - reserved: money already promised to an operation that has not
           been charged yet (helicopter flights, point 9).
     Rules: no operation can leave any amount negative, and a rejected
-    operation changes nothing. Soldiers are paid with ``spend``; every
-    destroyed machine adds its reward once with ``earn``. Ground transport
-    is free, so it never touches the budget.
+    operation changes nothing. Purchases are paid with ``spend``; every
+    destroyed machine adds its reward once with ``earn`` (also kept as the
+    total earned); a flight reserves its cost when authorized and charges it
+    when it ends. Ground transport is free, so it never touches the budget.
     """
 
     def __init__(self, initial: int):
@@ -27,31 +30,9 @@ class Budget:
         Raises:
             TypeError / ValueError: if the amount is not a non-negative integer.
         """
-        self._available = self._validate_amount(initial, "initial")
+        self._available = validate_non_negative_int(initial, "initial")
         self._reserved = 0
-
-    @staticmethod
-    def _validate_amount(amount, field_name: str) -> int:
-        """Validate a money amount.
-
-        Receives:
-            amount: candidate value.
-            field_name: name used in the error message.
-        Returns:
-            int: the same amount once validated.
-        How it works:
-            Costs, rewards and the initial budget are whole numbers, so
-            only integers >= 0 are accepted (``bool`` is rejected because it
-            is a subclass of ``int``).
-        Raises:
-            TypeError: if it is not an integer.
-            ValueError: if it is negative.
-        """
-        if isinstance(amount, bool) or not isinstance(amount, int):
-            raise TypeError(f"{field_name} must be an integer")
-        if amount < 0:
-            raise ValueError(f"{field_name} cannot be negative")
-        return amount
+        self._earned = 0
 
     def get_available(self) -> int:
         """Return the money that can be spent now.
@@ -71,6 +52,26 @@ class Budget:
         """
         return self._reserved
 
+    def get_earned(self) -> int:
+        """Return the rewards earned by destroying machines.
+
+        Receives: nothing.
+        Returns:
+            int: total added with ``earn`` (each machine pays once).
+        """
+        return self._earned
+
+    def describe_shortfall(self, amount: int) -> str:
+        """Explain why an amount cannot be paid.
+
+        Receives:
+            amount: cost that is not affordable.
+        Returns:
+            str: the single "insufficient budget" message of the project,
+            reused by every rejection that depends on money.
+        """
+        return f"insufficient budget: {amount} needed, {self._available} available"
+
     def can_afford(self, amount: int) -> bool:
         """Tell whether an amount can be paid from the available money.
 
@@ -79,7 +80,7 @@ class Budget:
         Returns:
             bool: True if available >= amount.
         """
-        return self._available >= self._validate_amount(amount, "amount")
+        return self._available >= validate_non_negative_int(amount, "amount")
 
     def spend(self, amount: int) -> None:
         """Pay an amount from the available money (soldier purchase).
@@ -95,23 +96,23 @@ class Budget:
             InsufficientBudgetError: if the balance would become negative.
         """
         if not self.can_afford(amount):
-            raise InsufficientBudgetError(
-                f"insufficient budget: {amount} needed, {self._available} available"
-            )
+            raise InsufficientBudgetError(self.describe_shortfall(amount))
         self._available -= amount
 
     def earn(self, amount: int) -> None:
-        """Add income to the available money (rewards of destroyed machines).
+        """Add the reward of destroyed machines to the available money.
 
         Receives:
-            amount: income (integer >= 0).
+            amount: reward (integer >= 0).
         Returns:
             None.
+        How it works:
+            The reward is also added to the total earned, so the rewards are
+            counted in one place (point 10: each machine pays once).
         """
-        self._available += self._validate_amount(amount, "amount")
-
-    # Added for future functions: helicopter flights (point 9) reserve their
-    # cost when authorized and charge or release it later.
+        validate_non_negative_int(amount, "amount")
+        self._available += amount
+        self._earned += amount
 
     def reserve(self, amount: int) -> None:
         """Move money from available to reserved.
@@ -136,7 +137,7 @@ class Budget:
         Raises:
             ValueError: if more than the reserved amount is charged.
         """
-        if self._validate_amount(amount, "amount") > self._reserved:
+        if validate_non_negative_int(amount, "amount") > self._reserved:
             raise ValueError(f"cannot charge {amount}: only {self._reserved} reserved")
         self._reserved -= amount
 

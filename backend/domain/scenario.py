@@ -14,28 +14,27 @@ class Scenario:
     """A loaded and validated scenario.
 
     Groups both graphs (already built with the core classes) together with
-    the execution parameters and the convoy composition read from the JSON.
-    Parameters and convoy are kept as plain dictionaries until their own
-    domain entities (towers, soldiers, convoy...) are implemented.
+    the execution parameters read from the JSON. The parameters stay as a
+    plain dictionary: ``create_simulation`` turns them into the core objects
+    (Budget, WaveRules, TowerSettings, RepairSettings, HelicopterSettings,
+    SoldierPurchaseCosts) of each new confrontation.
     """
 
     def __init__(self, name: str, ge: GraphGE, gm: GraphGM,
-                 parameters: dict, convoy: dict):
+                 parameters: dict):
         """Create a scenario.
 
         Receives:
             name: scenario name.
             ge: validated elevated graph.
             gm: validated maze graph.
-            parameters: execution parameters (K, D0, alpha, beta, ...).
-            convoy: amount of each enemy unit type.
+            parameters: execution parameters (K, D0, alpha, beta, waves...).
         Returns:
             None.
         """
         self._name = name
         self._graphs = {GraphKind.GE: ge, GraphKind.GM: gm}
         self._parameters = dict(parameters)
-        self._convoy = dict(convoy)
 
     def get_name(self) -> str:
         """Return the scenario name.
@@ -82,12 +81,3 @@ class Scenario:
             dict: parameters read from the JSON.
         """
         return dict(self._parameters)
-
-    def get_convoy(self) -> dict:
-        """Return a copy of the convoy composition.
-
-        Receives: nothing.
-        Returns:
-            dict: {unit_type: amount}.
-        """
-        return dict(self._convoy)

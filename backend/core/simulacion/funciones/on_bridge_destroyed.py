@@ -26,11 +26,11 @@ def on_bridge_destroyed(simulation, bridge, trip, time: float) -> None:
         every search ignores it; trips already on it finish (point 8), and
         trips that planned to use it recalculate at their next vertex.
     """
-    simulation.get_repair_queue().enqueue(bridge)
-    simulation.record(LogEntry(time, LogKind.BRIDGE_DESTROYED, {
+    simulation.get_repairs().get_queue().enqueue(bridge)
+    simulation.get_log().record(LogEntry(time, LogKind.BRIDGE_DESTROYED, {
         "bridge_id": bridge.get_id(),
         "trip_id": None if trip is None else trip.get_id(),
         "max_resistance": bridge.get_max_resistance(),
-        "queue_position": len(simulation.get_queued_bridges()),
+        "queue_position": len(simulation.get_repairs().queued_bridges()),
     }))
     dispatch_repairs(simulation, time)

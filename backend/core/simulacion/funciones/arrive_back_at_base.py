@@ -18,6 +18,6 @@ def arrive_back_at_base(simulation, trip, vertex, time: float) -> None:
         Delegates to ``finish_repair_job``: the engineers become available
         and the next queued bridge is dispatched if possible.
     """
-    job = simulation.find_job(trip.get_job_id())
+    job = simulation.get_repairs().get_jobs().find(trip.get_job_id())
     if job is not None:
         finish_repair_job(simulation, job, time)

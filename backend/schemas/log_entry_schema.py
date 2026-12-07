@@ -11,8 +11,9 @@ class LogEntryResponse(BaseModel):
 
     Attributes:
         time: logical clock instant.
-        kind: entry kind (attack, convoy_decision, convoy_arrival,
-            unit_destroyed, simulation_started, finished).
+        kind: value of a `LogKind` (simulation, convoy, combat,
+            purchases, transports, repairs and flights; see
+            `core/simulacion/log_kind.py` for the full list).
         data: plain values that explain the entry.
     """
 

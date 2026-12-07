@@ -1,12 +1,12 @@
 from pydantic import BaseModel
 
 if __package__.startswith("backend."):
-    from ..core.arista.GE.travel_mode import TravelMode
+    from ..core.torre.planificacion.planning_mode import PLANNING_MODE
     from ..core.torre.planificacion.tower_plan import TowerPlan
     from .selected_tower_schema import SelectedTowerResponse
     from .spanning_tree_schema import SpanningTreeResponse
 else:
-    from core.arista.GE.travel_mode import TravelMode
+    from core.torre.planificacion.planning_mode import PLANNING_MODE
     from core.torre.planificacion.tower_plan import TowerPlan
     from schemas.selected_tower_schema import SelectedTowerResponse
     from schemas.spanning_tree_schema import SpanningTreeResponse
@@ -59,5 +59,5 @@ class TowerPlanResponse(BaseModel):
             covered_length=plan.get_covered_length(),
             total_length=plan.get_total_length(),
             coverage_ratio=plan.get_coverage_ratio(),
-            tree=SpanningTreeResponse.from_entity(plan.get_tree(), TravelMode.FOOT, graph_vertices),
+            tree=SpanningTreeResponse.from_entity(plan.get_tree(), PLANNING_MODE, graph_vertices),
         )

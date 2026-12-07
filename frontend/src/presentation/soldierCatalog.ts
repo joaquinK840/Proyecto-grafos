@@ -21,6 +21,16 @@ export function formatSoldierId(id: string): string {
   return type ? formatSoldierName(type, id) : id;
 }
 
+/**
+ * Spanish name of every soldier, by id.
+ *
+ * @param soldiers Soldiers with their id and specialty.
+ * @returns Map id → name, for example `infantry-01` → `Infantería 01`.
+ */
+export function soldierNamesOf(soldiers: readonly { id: string; type: SoldierType }[]): Map<string, string> {
+  return new Map(soldiers.map((soldier) => [soldier.id, formatSoldierName(soldier.type, soldier.id)]));
+}
+
 /** Use singular wording for one soldier and plural for every other count. */
 export function formatSoldierCount(count: number): string {
   return `${count} ${count === 1 ? "soldado" : "soldados"}`;

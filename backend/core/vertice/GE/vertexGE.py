@@ -4,12 +4,12 @@ if __package__.startswith("backend."):
     from ..verticeCommon.vertexMain import VertexMain
     from .position_type import PositionType
     from .funciones.validate_tower_data import validate_tower_data
-    from ....utils.number_validator import validate_positive
+    from ....utils.number_validator import validate_enum, validate_positive
 else:
     from core.vertice.verticeCommon.vertexMain import VertexMain
     from core.vertice.GE.position_type import PositionType
     from core.vertice.GE.funciones.validate_tower_data import validate_tower_data
-    from utils.number_validator import validate_positive
+    from utils.number_validator import validate_enum, validate_positive
 
 
 class VertexGE(VertexMain):
@@ -78,9 +78,7 @@ class VertexGE(VertexMain):
         Raises:
             TypeError: if it is not a PositionType member.
         """
-        if not isinstance(position_type, PositionType):
-            raise TypeError("position_type must be a PositionType")
-        return position_type
+        return validate_enum(position_type, PositionType, "position_type")
 
     def _validate_tower_data(self, surveillance_radius, height) -> tuple:
         """Validate the tower data according to the position type.
@@ -145,12 +143,3 @@ class VertexGE(VertexMain):
             Optional[float]: z (>= 0) for tower candidates, None otherwise.
         """
         return self._height
-
-    def is_heliport(self) -> bool:
-        """Tell whether this position is a heliport.
-
-        Receives: nothing.
-        Returns:
-            bool: True if the position type is HELIPORT.
-        """
-        return self._position_type is PositionType.HELIPORT

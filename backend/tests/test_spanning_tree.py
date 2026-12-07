@@ -12,11 +12,7 @@ from backend.schemas.scenario_schema import ScenarioPayload
 from backend.service.elevated_graph.elevated_graph import ElevatedGraphService
 from backend.service.scenario.scenario import ScenarioService
 from backend.tests.scenario_fixtures import scenario_copy
-
-
-def _ids(items) -> list:
-    """Return the identifiers of a list of vertices or edges."""
-    return [item.get_id() for item in items]
+from backend.tests.support import ids
 
 
 class MinimumSpanningTreeTests(unittest.TestCase):
@@ -61,7 +57,7 @@ class MinimumSpanningTreeTests(unittest.TestCase):
         tree = self.graph.minimum_spanning_tree()
 
         self.assertEqual(tree.get_root().get_id(), "B")
-        self.assertEqual(sorted(_ids(tree.get_edges())), ["e_AC", "e_AE", "e_BA", "e_BD"])
+        self.assertEqual(sorted(ids(tree.get_edges())), ["e_AC", "e_AE", "e_BA", "e_BD"])
         self.assertEqual(tree.get_total_weight(), 10)
         self.assertEqual(len(self.graph.get_edges()), 5)  # the graph keeps every edge
 
@@ -78,8 +74,8 @@ class MinimumSpanningTreeTests(unittest.TestCase):
 
         self.assertEqual(tree.get_distance("B"), 0)
         self.assertEqual(tree.get_distance("E"), 5)  # B-A (3) + A-E (2), not B-D-E
-        self.assertEqual(_ids(tree.get_path("E")), ["B", "A", "E"])
-        self.assertEqual(_ids(tree.get_path("B")), ["B"])
+        self.assertEqual(ids(tree.get_path("E")), ["B", "A", "E"])
+        self.assertEqual(ids(tree.get_path("B")), ["B"])
         self.assertIsNone(tree.get_parent("B"))
         self.assertEqual(tree.get_parent("C").edge.get_id(), "e_AC")
 
@@ -90,7 +86,7 @@ class MinimumSpanningTreeTests(unittest.TestCase):
         self.assertFalse(by_foot.contains("X"))
 
         by_moto = self.graph.minimum_spanning_tree(EdgeGE.get_moto_time)
-        self.assertEqual(_ids(by_moto.get_vertices()), ["B", "X"])
+        self.assertEqual(ids(by_moto.get_vertices()), ["B", "X"])
 
     def test_destroyed_bridge_is_excluded_until_rebuilt(self):
         bridge = EdgeGE("e_bridge", self.vertices["C"], self.vertices["X"], ConnectionType.BRIDGE,
@@ -111,10 +107,10 @@ class MinimumSpanningTreeTests(unittest.TestCase):
         tree = self.graph.minimum_spanning_tree()
 
         # Parallel B-C edges with equal weight: only the lower id joins.
-        self.assertIn("a_BC", _ids(tree.get_edges()))
-        self.assertNotIn("z_BC", _ids(tree.get_edges()))
+        self.assertIn("a_BC", ids(tree.get_edges()))
+        self.assertNotIn("z_BC", ids(tree.get_edges()))
         # The cheaper B-C link makes B-A (3) unnecessary: B-C(1) + A-C(1) reach A.
-        self.assertNotIn("e_BA", _ids(tree.get_edges()))
+        self.assertNotIn("e_BA", ids(tree.get_edges()))
         self.assertEqual(tree.get_total_weight(), 8)
 
     def test_requires_base(self):

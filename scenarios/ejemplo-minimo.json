@@ -64,6 +64,7 @@
     "bridge_rebuild_time": 10,
     "bridge_rebuild_people": 2,
     "engineer_cost": 100,
+    "tower_cost": 200,
     "infantry_cost": 100,
     "sniper_cost": 300,
     "artillery_cost": 500,
@@ -75,10 +76,5 @@
     "helicopter_purchase_cost": 100,
     "helicopter_cost": 100,
     "helicopter_max_uses": 3
-  },
-  "convoy": {
-    "tank": 0,
-    "truck": 1,
-    "robot": 2
   }
 }

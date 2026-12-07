@@ -4,7 +4,6 @@ if __package__.startswith("backend."):
     from ...traslado.trip_step import TripStep
     from ..log_entry import LogEntry
     from ..log_kind import LogKind
-    from ..simulation_status import SimulationStatus
     from .schedule_trip_arrival import schedule_trip_arrival
 else:
     from core.traslado.funciones.continue_trip import continue_trip
@@ -12,7 +11,6 @@ else:
     from core.traslado.trip_step import TripStep
     from core.simulacion.log_entry import LogEntry
     from core.simulacion.log_kind import LogKind
-    from core.simulacion.simulation_status import SimulationStatus
     from core.simulacion.funciones.schedule_trip_arrival import schedule_trip_arrival
 
 
@@ -31,13 +29,13 @@ def retry_stalled_trips(simulation, time: float) -> list:
         creation, ``continue_trip`` checks its pending route or searches a
         new one from its vertex; if it is still stalled nothing changes,
         otherwise its arrival is scheduled and a TRANSPORT_RESUMED entry is
-        recorded. Called today by ``Simulation.retry_stalled_trips``; the
-        bridge reconstruction of point 8 will call it.
+        recorded. Called by ``handle_bridge_rebuilt`` when a bridge is rebuilt
+        (point 8) and by ``Simulation.retry_stalled_trips``.
         Complexity O(s · (V + E) log V) for s stalled transports.
     Raises:
         SimulationStateError: if the confrontation already ended.
     """
-    simulation.require_status(SimulationStatus.SETUP, SimulationStatus.RUNNING)
+    simulation.require_editable()
     resumed = []
     for trip in simulation.get_trips():
         if trip.get_status() is not TripStatus.STALLED:
@@ -45,7 +43,7 @@ def retry_stalled_trips(simulation, time: float) -> list:
         if continue_trip(trip, simulation.get_elevated(), time) is TripStep.STALLED:
             continue
         schedule_trip_arrival(simulation, trip)
-        simulation.record(LogEntry(time, LogKind.TRANSPORT_RESUMED, {
+        simulation.get_log().record(LogEntry(time, LogKind.TRANSPORT_RESUMED, {
             "trip_id": trip.get_id(),
             "vertex": trip.get_current_vertex().get_id(),
             "route": trip.get_route_ids(),

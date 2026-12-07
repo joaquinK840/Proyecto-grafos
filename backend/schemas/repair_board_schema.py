@@ -1,14 +1,12 @@
 from pydantic import BaseModel
 
 if __package__.startswith("backend."):
-    from ..core.reparacion.funciones.missing_engineers import missing_engineers
-    from ..core.simulacion.simulation import Simulation
+    from ..core.reparacion.repair_board import RepairBoard
 else:
-    from core.reparacion.funciones.missing_engineers import missing_engineers
-    from core.simulacion.simulation import Simulation
+    from core.reparacion.repair_board import RepairBoard
 
 
-class RepairSettingsResponse(BaseModel):
+class RepairBoardResponse(BaseModel):
     """API representation of the reconstruction rules and their situation.
 
     Attributes:
@@ -27,22 +25,20 @@ class RepairSettingsResponse(BaseModel):
     engineers_missing: int
 
     @classmethod
-    def from_entity(cls, simulation: Simulation) -> "RepairSettingsResponse":
-        """Build the response from the confrontation.
+    def from_entity(cls, board: RepairBoard) -> "RepairBoardResponse":
+        """Build the response from the repair board.
 
         Receives:
-            simulation: current Simulation.
+            board: RepairBoard of the confrontation.
         Returns:
-            RepairSettingsResponse: serializable representation.
+            RepairBoardResponse: serializable representation (the counts
+            come from the board queries, not computed here).
         """
-        settings = simulation.get_repair_settings()
-        at_base = sum(1 for engineer in simulation.get_engineers() if engineer.is_available())
+        settings = board.get_settings()
         return cls(
             rebuild_time=settings.rebuild_time,
             crew_size=settings.crew_size,
             engineer_cost=settings.engineer_cost,
-            engineers_at_base=at_base,
-            engineers_missing=missing_engineers(
-                len(simulation.get_queued_bridges()), at_base, settings.crew_size,
-            ),
+            engineers_at_base=len(board.idle_engineers()),
+            engineers_missing=board.missing_engineers(),
         )

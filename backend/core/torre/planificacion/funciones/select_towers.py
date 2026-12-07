@@ -1,18 +1,20 @@
-import math
-
 if __package__.startswith("backend."):
     from .....utils.number_validator import validate_positive, validate_positive_int
+    from .....utils.tolerances import same_float
     from ..selected_tower import SelectedTower
     from ....grafo.MST.spanning_tree import SpanningTree
     from ..tower_plan import TowerPlan
     from .tower_score import tower_score
+    from .total_length import total_length
     from .watched_corridors import watched_corridors
 else:
     from utils.number_validator import validate_positive, validate_positive_int
+    from utils.tolerances import same_float
     from core.torre.planificacion.selected_tower import SelectedTower
     from core.grafo.MST.spanning_tree import SpanningTree
     from core.torre.planificacion.tower_plan import TowerPlan
     from core.torre.planificacion.funciones.tower_score import tower_score
+    from core.torre.planificacion.funciones.total_length import total_length
     from core.torre.planificacion.funciones.watched_corridors import watched_corridors
 
 
@@ -63,7 +65,7 @@ def select_towers(tree: SpanningTree, corridors, tower_limit: int,
                 corridor for corridor in watched[candidate.get_id()]
                 if corridor.get_id() not in covered_ids
             ]
-            uncovered_length = sum(corridor.get_length() for corridor in new_corridors)
+            uncovered_length = total_length(new_corridors)
             if uncovered_length <= 0:
                 continue
             distance = tree.get_distance(candidate.get_id())
@@ -102,27 +104,15 @@ def _is_better(option: tuple, best: tuple) -> bool:
           1. higher score S(p);
           2. on a tie, lower distance over the tree D_T(B, p);
           3. finally, lexicographically lower identifier.
-        Scores and distances are compared with ``math.isclose`` so values
+        Scores and distances are compared with ``utils.tolerances.same_float`` so values
         that are equal on paper (for example 50/3 and 20/1.2) are treated as
         a tie even if floating point rounding makes them differ slightly.
         A chosen candidate never competes again because its C(p) becomes 0.
     """
     score, distance, vertex = option[0], option[1], option[2]
     best_score, best_distance, best_vertex = best[0], best[1], best[2]
-    if not _same(score, best_score):
+    if not same_float(score, best_score):
         return score > best_score
-    if not _same(distance, best_distance):
+    if not same_float(distance, best_distance):
         return distance < best_distance
     return vertex.get_id() < best_vertex.get_id()
-
-
-def _same(first: float, second: float) -> bool:
-    """Tell whether two floats are equal up to rounding errors.
-
-    Receives:
-        first, second: values to compare.
-    Returns:
-        bool: True if they differ less than a relative 1e-9 (or an absolute
-        1e-12 near zero).
-    """
-    return math.isclose(first, second, rel_tol=1e-9, abs_tol=1e-12)

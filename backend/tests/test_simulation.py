@@ -1,8 +1,6 @@
 import unittest
 
 from backend.core.arista.GM.edgeGM import EdgeGM
-from backend.core.convoy.convoy import Convoy
-from backend.core.convoy.funciones.build_convoy_units import build_convoy_units
 from backend.core.grafo.GM.graphGM import GraphGM
 from backend.core.presupuesto.budget import Budget
 from backend.core.presupuesto.budget_errors import InsufficientBudgetError
@@ -19,7 +17,7 @@ from backend.core.vertice.GM.maze_vertex_role import MazeVertexRole
 from backend.core.vertice.GM.vertexGM import VertexGM
 from backend.tests.combat_fixtures import make_tower
 from backend.tests.maze_fixtures import diamond_maze
-from backend.tests.support import install, make_elevated
+from backend.tests.support import default_rules, install, kinds_of, make_elevated, robots_only
 
 
 def corridor_maze(length: float = 1, speed: float = 1) -> GraphGM:
@@ -33,17 +31,19 @@ def corridor_maze(length: float = 1, speed: float = 1) -> GraphGM:
     return graph
 
 
-def make_simulation(maze: GraphGM, towers=(), units=None, interval=0.1, limit=300.0,
+def make_simulation(maze: GraphGM, towers=(), robots=1, interval=0.1, limit=300.0,
                     budget=1000) -> Simulation:
-    """Simulation in SETUP with the given maze, towers, machines and budget."""
-    convoy = Convoy(units or build_convoy_units({"robot": 1}), maze.get_entry())
-    return Simulation(maze, make_elevated(towers), list(towers), convoy, Budget(budget),
-                      alpha=0, beta=0, combat_interval=interval, time_limit=limit)
+    """Simulation in SETUP with the given maze, towers, robots per wave and budget.
 
-
-def kinds(entries) -> list:
-    """Return the kinds of some log entries."""
-    return [entry.kind for entry in entries]
+    The towers are added directly (free) because these tests are about the
+    clock and the combat, not about building.
+    """
+    rules = {**default_rules(), "wave_rules": robots_only(robots)}
+    simulation = Simulation(maze, make_elevated(towers), Budget(budget), alpha=0, beta=0,
+                            combat_interval=interval, time_limit=limit, **rules)
+    for tower in towers:
+        simulation.add_tower(tower)
+    return simulation
 
 
 class LogicalClockTests(unittest.TestCase):
@@ -78,7 +78,7 @@ class SimulationFlowTests(unittest.TestCase):
         simulation = make_simulation(diamond_maze())
         simulation.start()
         entries = simulation.advance(0.05)
-        self.assertEqual(kinds(entries), [LogKind.CONVOY_DECISION])
+        self.assertEqual(kinds_of(entries), [LogKind.CONVOY_DECISION])
         self.assertEqual((entries[0].time, entries[0].data["corridor_id"]), (0, "c1"))
         self.assertAlmostEqual(simulation.get_time(), 0.05)
 
@@ -91,17 +91,37 @@ class SimulationFlowTests(unittest.TestCase):
         upcoming = simulation.get_clock().peek_next()
         self.assertEqual((upcoming.kind, upcoming.time), (EventKind.COMBAT_TICK, 100.1))
 
-    def test_victory_by_elimination(self):
+    def test_destroying_a_wave_starts_the_next_one_at_once(self):
         tower = make_tower(x=12, y=20)  # next to the entry IN (10, 20)
         simulation = make_simulation(diamond_maze(), [tower])
         install(simulation, tower.get_id(), SoldierType.ARTILLERY)  # pays 500 of 1000
         simulation.start()
-        entries = simulation.advance(5)
-        self.assertEqual(simulation.get_status(), SimulationStatus.VICTORY_ELIMINATION)
-        self.assertAlmostEqual(simulation.get_time(), 0.1)  # first combat update
-        self.assertEqual(simulation.get_rewards(), 50)
-        self.assertEqual(simulation.get_budget().get_available(), 550)  # reward added once
-        self.assertEqual(kinds(entries)[-3:], [LogKind.ATTACK, LogKind.UNIT_DESTROYED, LogKind.FINISHED])
+        entries = simulation.advance(0.1)  # first combat update
+        self.assertEqual(simulation.get_status(), SimulationStatus.RUNNING)
+        self.assertEqual(simulation.get_budget().get_earned(), 50)  # reward added once
+        self.assertEqual(kinds_of(entries)[-5:], [
+            LogKind.ATTACK, LogKind.UNIT_DESTROYED, LogKind.WAVE_DEFEATED, LogKind.WAVE_STARTED,
+            LogKind.CONVOY_DECISION,  # wave 2 decides at the entry at the same instant
+        ])
+        convoy = simulation.get_convoy()
+        self.assertEqual((convoy.get_wave(), convoy.get_current_vertex().get_id()), (2, "IN"))
+        self.assertEqual([u.get_id() for u in convoy.get_units()], ["w02-robot-01"])
+
+    def test_the_pending_arrival_of_a_destroyed_wave_is_ignored(self):
+        # Wave 1 dies inside its first corridor; its CONVOY_ARRIVAL stays in
+        # the agenda and must not move wave 2.
+        tower = make_tower(x=12, y=20)
+        simulation = make_simulation(diamond_maze(), [tower], interval=1.0)
+        install(simulation, tower.get_id(), SoldierType.ARTILLERY)
+        simulation.start()
+        # Wave 1 leaves IN at 0 (arrival at UP due at 10) and dies at 1;
+        # wave 2 leaves at 1 (due at 11) and dies at 6 (artillery every 5 s);
+        # wave 3 leaves at 6, and so on. The stale arrivals at 10 and 11 must
+        # be ignored instead of moving the wave alive at that moment.
+        entries = simulation.advance(12)
+        self.assertEqual(simulation.get_status(), SimulationStatus.RUNNING)
+        self.assertGreaterEqual(simulation.get_convoy().get_wave(), 3)
+        self.assertNotIn(LogKind.CONVOY_ARRIVAL, kinds_of(entries))
 
     def test_defeat_when_reaching_the_exit(self):
         simulation = make_simulation(diamond_maze())
@@ -131,15 +151,17 @@ class SimulationFlowTests(unittest.TestCase):
 class CoincidenceTests(unittest.TestCase):
     """Point 11: attacks, then presence at the exit, then the time limit."""
 
-    def test_kill_at_the_arrival_instant_is_a_victory(self):
-        # Arrival at the exit at t=1 and first combat update also at t=1.
+    def test_kill_at_the_arrival_instant_is_not_a_defeat(self):
+        # Wave 1 reaches the exit at t=1 and the first combat update is also
+        # at t=1: the attack goes first, so the wave is defeated, not the player.
         tower = make_tower(x=11, y=21)
         simulation = make_simulation(corridor_maze(), [tower], interval=1.0)
         install(simulation, tower.get_id(), SoldierType.ARTILLERY)
         simulation.start()
-        simulation.advance(5)
-        self.assertEqual(simulation.get_status(), SimulationStatus.VICTORY_ELIMINATION)
-        self.assertEqual(simulation.get_time(), 1.0)
+        entries = simulation.advance(1.0)
+        self.assertEqual(simulation.get_status(), SimulationStatus.RUNNING)
+        self.assertIn(LogKind.WAVE_DEFEATED, kinds_of(entries))
+        self.assertEqual(simulation.get_convoy().get_wave(), 2)
 
     def test_without_defenses_the_same_arrival_is_a_defeat(self):
         simulation = make_simulation(corridor_maze(), interval=1.0)

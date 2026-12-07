@@ -53,6 +53,19 @@ export const simulationApi = {
    */
   recruitEngineer: () => request<SimulationState>("/simulation/engineers", { method: "POST" }),
 
+  /**
+   * Build a tower on a GE candidate, paying ``tower_cost`` (setup or during
+   * the game). A non-candidate, an occupied position or the limit K answer
+   * 409 with the reason.
+   *
+   * @param vertexId GE tower candidate chosen by the player.
+   */
+  buildTower: (vertexId: string) =>
+    request<SimulationState>("/simulation/towers", {
+      method: "POST",
+      body: JSON.stringify({ vertex_id: vertexId }),
+    }),
+
   /** Buy a helicopter from the fleet configured by the scenario. */
   recruitHelicopter: () => request<SimulationState>("/simulation/helicopters", { method: "POST" }),
 

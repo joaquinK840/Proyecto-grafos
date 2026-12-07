@@ -2,10 +2,12 @@ if __package__.startswith("backend."):
     from ..vertice.GE.vertexGE import VertexGE
     from .tower_errors import SoldierNotInTowerError, TowerCapacityError
     from .funciones.admit_soldier import admit_soldier
+    from .departure_reservations import DepartureReservations
 else:
     from core.vertice.GE.vertexGE import VertexGE
     from core.torre.tower_errors import SoldierNotInTowerError, TowerCapacityError
     from core.torre.funciones.admit_soldier import admit_soldier
+    from core.torre.departure_reservations import DepartureReservations
 
 
 class Tower:
@@ -16,7 +18,11 @@ class Tower:
     the confirmed reservations of soldiers on their way. The planning result
     (``TowerPlan``) stays immutable; this class only holds the occupation.
 
-    Capacity rule (points 5, 7 and 9): occupants + reservations <= 3.
+    Capacity rule (points 5, 7 and 9): occupants + reservations <= 3. A
+    flight may also hold a conditional reservation (``DepartureReservations``)
+    for a place that a departing passenger will free; it only counts once
+    that operation is active, so ``free_capacity`` is the single source of
+    the free places.
     """
 
     MAX_SOLDIERS = 3
@@ -40,8 +46,7 @@ class Tower:
         self._vertex = vertex
         self._occupants = []
         self._reservations = []
-        self._conditional_reservations = {}
-        self._active_departures = set()
+        self._departures = DepartureReservations()
 
     def get_id(self) -> str:
         """Return the tower identifier (the id of its position).
@@ -102,24 +107,23 @@ class Tower:
 
         Receives: nothing.
         Returns:
-            int: 3 - occupants - reservations.
+            int: 3 - occupants - reservations, where a conditional
+            reservation (``DepartureReservations``) only counts once its
+            group has left. It is the single source of the capacity rule.
         """
-        inactive_conditional = sum(
-            flight_id not in self._active_departures
-            for flight_id in self._conditional_reservations.values()
-        )
-        return (
-            self.MAX_SOLDIERS - len(self._occupants) - len(self._reservations)
-            + inactive_conditional
-        )
+        return (self.MAX_SOLDIERS - len(self._occupants) - len(self._reservations)
+                + self._departures.pending_count())
 
     def future_free_capacity(self, departing_soldiers: int = 0) -> int:
-        """Return capacity after a known group leaves this tower."""
-        pending = sum(
-            flight_id not in self._active_departures
-            for flight_id in self._conditional_reservations.values()
-        )
-        return self.free_capacity() + departing_soldiers - pending
+        """Return the free places once a known group leaves this tower.
+
+        Receives:
+            departing_soldiers: occupants that an operation will collect.
+        Returns:
+            int: free places after they leave, counting every conditional
+            reservation (they will all be active by then).
+        """
+        return self.free_capacity() + departing_soldiers - self._departures.pending_count()
 
     def reserve(self, soldier_id: str) -> None:
         """Confirm a place for a soldier that is on its way.
@@ -138,9 +142,20 @@ class Tower:
             raise TowerCapacityError(f"tower {self.get_id()} is full")
         self._reservations.append(soldier_id)
 
-    def reserve_after_departure(self, soldier_id: str, flight_id: str,
+    def reserve_after_departure(self, soldier_id: str, operation_id: str,
                                 departing_soldier_ids: set) -> None:
-        """Reserve a place that will open when this flight collects its group."""
+        """Reserve a place that opens when an operation collects a group here.
+
+        Receives:
+            soldier_id: soldier the place is for (it may be leaving now).
+            operation_id: operation (flight) that collects the group.
+            departing_soldier_ids: occupants that operation collects.
+        Returns:
+            None.
+        Raises:
+            ValueError: if the soldier already has a place or stays inside.
+            TowerCapacityError: if there is no place once the group leaves.
+        """
         if soldier_id in self._reservations:
             raise ValueError(f"soldier {soldier_id} already has a place in tower {self.get_id()}")
         if self._has_occupant(soldier_id) and soldier_id not in departing_soldier_ids:
@@ -148,12 +163,17 @@ class Tower:
         if self.future_free_capacity(len(departing_soldier_ids)) <= 0:
             raise TowerCapacityError(f"tower {self.get_id()} has no future free place")
         self._reservations.append(soldier_id)
-        self._conditional_reservations[soldier_id] = flight_id
+        self._departures.add(soldier_id, operation_id)
 
-    def activate_departure_reservations(self, flight_id: str) -> None:
-        """Make conditional places count once the selected occupants have left."""
-        if any(value == flight_id for value in self._conditional_reservations.values()):
-            self._active_departures.add(flight_id)
+    def activate_departure_reservations(self, operation_id: str) -> None:
+        """Make the conditional places of an operation count (its group left).
+
+        Receives:
+            operation_id: operation that collected its group.
+        Returns:
+            None.
+        """
+        self._departures.activate(operation_id)
 
     def cancel_reservation(self, soldier_id: str) -> None:
         """Release a reserved place.
@@ -168,8 +188,7 @@ class Tower:
         if soldier_id not in self._reservations:
             raise SoldierNotInTowerError(f"soldier {soldier_id} has no reservation in tower {self.get_id()}")
         self._reservations.remove(soldier_id)
-        self._conditional_reservations.pop(soldier_id, None)
-        self._discard_inactive_departure(flight_id=None)
+        self._departures.release(soldier_id)
 
     def arrive(self, soldier, time: float) -> None:
         """Station an arriving soldier.
@@ -186,9 +205,8 @@ class Tower:
             ValueError / TowerCapacityError: see ``admit_soldier``.
         """
         admit_soldier(self.get_id(), self._occupants, self._reservations,
-                      self.MAX_SOLDIERS, soldier, time)
-        flight_id = self._conditional_reservations.pop(soldier.get_id(), None)
-        self._discard_inactive_departure(flight_id)
+                      self.free_capacity(), soldier, time)
+        self._departures.release(soldier.get_id())
 
     def leave(self, soldier_id: str):
         """Take a soldier out of the tower.
@@ -200,11 +218,11 @@ class Tower:
         Raises:
             SoldierNotInTowerError: if it is not inside.
         """
-        for soldier in self._occupants:
-            if soldier.get_id() == soldier_id:
-                self._occupants.remove(soldier)
-                soldier.leave_tower()
-                return soldier
+        soldier = next((unit for unit in self._occupants if unit.get_id() == soldier_id), None)
+        if soldier is not None:
+            self._occupants.remove(soldier)
+            soldier.leave_tower()
+            return soldier
         raise SoldierNotInTowerError(f"soldier {soldier_id} is not in tower {self.get_id()}")
 
     def _has_occupant(self, soldier_id: str) -> bool:
@@ -216,15 +234,3 @@ class Tower:
             bool: True if it is one of the occupants.
         """
         return any(soldier.get_id() == soldier_id for soldier in self._occupants)
-
-    def _discard_inactive_departure(self, flight_id) -> None:
-        """Drop a flight marker once none of its conditional places remain."""
-        if flight_id is not None:
-            if not any(value == flight_id for value in self._conditional_reservations.values()):
-                self._active_departures.discard(flight_id)
-            return
-        active = {
-            value for value in self._conditional_reservations.values()
-            if value in self._active_departures
-        }
-        self._active_departures.intersection_update(active)

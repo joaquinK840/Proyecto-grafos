@@ -1,6 +1,6 @@
 import { Crosshair, Truck } from "lucide-react";
 import { formatNumber, formatSeconds } from "../../presentation/formatters";
-import { formatSoldierName } from "../../presentation/soldierCatalog";
+import { formatSoldierName, soldierNamesOf } from "../../presentation/soldierCatalog";
 import { SOLDIER_SPRITES } from "../../presentation/unitSprites";
 import type { RosterSoldier, SoldierState, TowerState } from "../../types/simulation";
 import { Panel } from "../ui/Panel";
@@ -28,12 +28,7 @@ interface TowerStatusPanelProps {
  */
 export function TowerStatusPanel({ towers, soldiers, attackingSoldiers }: TowerStatusPanelProps) {
   const firing = new Set(attackingSoldiers);
-  const soldierNames = new Map(
-    soldiers.map((soldier) => [
-      soldier.id,
-      formatSoldierName(soldier.type, soldier.id),
-    ]),
-  );
+  const soldierNames = soldierNamesOf(soldiers);
   const manned = towers.filter((tower) => tower.soldiers.length > 0 || tower.reservations.length > 0);
   const empty = towers.filter((tower) => tower.soldiers.length === 0 && tower.reservations.length === 0);
 

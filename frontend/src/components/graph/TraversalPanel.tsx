@@ -1,7 +1,9 @@
+import { formatRoute } from "../../presentation/formatters";
 import { useState } from "react";
 import { graphApi } from "../../services/graphApi";
 import type { GraphKind, TraversalKind } from "../../types/graph";
 import { Notice } from "../ui/Notice";
+import { errorMessage } from "../../services/errorMessage";
 
 interface TraversalPanelProps {
   kind: GraphKind;
@@ -45,7 +47,7 @@ export function TraversalPanel({ kind, vertexIds, visitOrder, onResult }: Traver
       onResult(response.vertices);
     } catch (cause) {
       onResult(null);
-      setError(cause instanceof Error ? cause.message : "No se pudo ejecutar el recorrido.");
+      setError(errorMessage(cause, "No se pudo ejecutar el recorrido."));
     } finally {
       setIsRunning(false);
     }
@@ -106,7 +108,7 @@ export function TraversalPanel({ kind, vertexIds, visitOrder, onResult }: Traver
               Limpiar
             </button>
           </div>
-          <p className="break-words text-sm text-indigo-200">{visitOrder.join(" → ")}</p>
+          <p className="break-words text-sm text-indigo-200">{formatRoute(visitOrder)}</p>
         </div>
       )}
     </div>

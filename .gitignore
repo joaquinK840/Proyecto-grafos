@@ -9,6 +9,7 @@ venv/
 env/
 claude.md
 borrador-manual-tec.md
+docs
 
 # Variables de entorno y secretos locales
 .env

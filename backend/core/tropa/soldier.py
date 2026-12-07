@@ -104,24 +104,53 @@ class Soldier:
         return self._location_id
 
     def is_available(self) -> bool:
-        """Tell whether the soldier can be given a transport order.
+        """Tell whether the soldier can be given a new order.
 
         Receives: nothing.
         Returns:
-            bool: True unless it is already in transit (point 7: the
+            bool: True unless it is travelling or already booked by a
+            helicopter that is coming to collect it (points 7 and 9: the
             availability of the soldiers is checked before accepting).
         """
         return self._status is not SoldierStatus.IN_TRANSIT and not self._reserved_for_flight
 
     def reserve_for_flight(self) -> None:
-        """Lock this soldier while a helicopter is approaching its position."""
+        """Book the soldier for a helicopter that is coming to collect it.
+
+        Receives: nothing.
+        Returns:
+            None.
+        How it works:
+            While booked, it stays where it is (in a tower it keeps
+            attacking) but no other order can take it.
+        Raises:
+            ValueError: if it is not available.
+        """
         if not self.is_available():
             raise ValueError(f"soldier {self._id} is not available")
         self._reserved_for_flight = True
 
     def release_flight_reservation(self) -> None:
-        """Release a passenger staged at the pickup position."""
+        """Remove the helicopter booking (pickup reached or flight cancelled).
+
+        Receives: nothing.
+        Returns:
+            None.
+        """
         self._reserved_for_flight = False
+
+    def cooldown_left(self, now: float) -> float:
+        """Return how many seconds it still waits before its next attack.
+
+        Receives:
+            now: current logical time.
+        Returns:
+            float: 0 when it may fire (or never fired), otherwise the
+            seconds until ``next_attack_at``.
+        """
+        if self._next_attack_at is None:
+            return 0.0
+        return max(0.0, self._next_attack_at - now)
 
     def get_tower_id(self) -> Optional[str]:
         """Return the tower where it is stationed.

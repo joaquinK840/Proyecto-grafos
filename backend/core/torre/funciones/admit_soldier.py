@@ -9,14 +9,15 @@ else:
 
 
 def admit_soldier(tower_id: str, occupants: list, reservations: list,
-                  capacity: int, soldier, time: float) -> None:
+                  free_places: int, soldier, time: float) -> None:
     """Station a soldier that arrives at a tower.
 
     Receives:
         tower_id: identifier of the tower.
         occupants: soldiers currently in the tower (modified in place).
         reservations: soldier ids with a confirmed place (modified in place).
-        capacity: maximum occupants + reservations (3).
+        free_places: ``Tower.free_capacity()`` before the arrival (the single
+            source of the capacity rule, conditional reservations included).
         soldier: arriving Soldier.
         time: arrival time on the logical clock.
     Returns:
@@ -40,7 +41,7 @@ def admit_soldier(tower_id: str, occupants: list, reservations: list,
         raise ValueError(f"soldier {soldier.get_id()} is already in a tower")
 
     reserved = soldier.get_id() in reservations
-    if not reserved and len(occupants) + len(reservations) >= capacity:
+    if not reserved and free_places <= 0:
         raise TowerCapacityError(f"tower {tower_id} is full")
 
     if reserved:

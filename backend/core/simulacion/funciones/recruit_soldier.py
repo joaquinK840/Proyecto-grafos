@@ -1,52 +1,36 @@
 if __package__.startswith("backend."):
     from ...tropa.soldier import Soldier
     from ...tropa.soldier_type import SoldierType
-    from ..log_entry import LogEntry
     from ..log_kind import LogKind
-    from ..simulation_status import SimulationStatus
+    from .purchase_unit import purchase_unit
 else:
     from core.tropa.soldier import Soldier
     from core.tropa.soldier_type import SoldierType
-    from core.simulacion.log_entry import LogEntry
     from core.simulacion.log_kind import LogKind
-    from core.simulacion.simulation_status import SimulationStatus
+    from core.simulacion.funciones.purchase_unit import purchase_unit
 
 
 def recruit_soldier(simulation, soldier_type: SoldierType):
-    """Buy a soldier with the budget; it appears at the base (points 7 and 10).
+    """Buy a soldier; it appears at the base (points 7 and 10).
 
     Receives:
         simulation: Simulation in SETUP or RUNNING state.
         soldier_type: specialty to buy.
     Returns:
-        Soldier: the new soldier, AT_BASE.
+        Soldier: the new soldier, AT_BASE, with id ``<type>-NN``.
     How it works:
-        1. Checks the state and the type.
-        2. Pays the scenario-configured cost of the specialty; ``Budget.spend``
-           fails without changes if the balance would become negative, and
-           then no soldier id is used.
-        3. Creates the soldier at the base, registers it and records the
-           purchase with the money left.
+        Takes the scenario price of the specialty
+        (``SoldierPurchaseCosts.for_type``, which also validates the type)
+        and delegates the payment, creation and log to ``purchase_unit``.
     Raises:
-        SimulationStateError: if the confrontation already ended.
         TypeError: if the type is not a SoldierType.
-        InsufficientBudgetError: if the available money is not enough.
+        SimulationStateError / InsufficientBudgetError: see ``purchase_unit``.
     """
-    simulation.require_status(SimulationStatus.SETUP, SimulationStatus.RUNNING)
-    if not isinstance(soldier_type, SoldierType):
-        raise TypeError("soldier_type must be a SoldierType")
-    cost = simulation.get_soldier_purchase_costs().for_type(soldier_type)
-    budget = simulation.get_budget()
-    budget.spend(cost)
-
-    base = simulation.get_elevated().get_base()
-    soldier = Soldier(simulation.next_soldier_id(soldier_type), soldier_type, base.get_id())
-    simulation.register_soldier(soldier)
-    simulation.record(LogEntry(simulation.get_time(), LogKind.SOLDIER_RECRUITED, {
-        "soldier_id": soldier.get_id(),
-        "soldier_type": soldier_type.value,
-        "cost": cost,
-        "base_id": base.get_id(),
-        "available": budget.get_available(),
-    }))
-    return soldier
+    cost = simulation.get_soldier_costs().for_type(soldier_type)
+    return purchase_unit(
+        simulation, cost,
+        lambda base: Soldier(simulation.get_ids().next(soldier_type.value), soldier_type,
+                             base.get_id()),
+        simulation.get_soldiers().add, LogKind.SOLDIER_RECRUITED,
+        lambda soldier: {"soldier_id": soldier.get_id(), "soldier_type": soldier_type.value},
+    )

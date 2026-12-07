@@ -7,14 +7,14 @@ class SimulationStatus(Enum):
     Values:
         SETUP: built, soldiers can be placed; the clock is stopped.
         RUNNING: the clock is advancing.
-        VICTORY_ELIMINATION: every enemy machine was destroyed.
         DEFEAT: at least one living machine reached the exit.
-        VICTORY_RESISTANCE: the time limit arrived without the convoy at the exit.
+        VICTORY_RESISTANCE: the time limit arrived and no wave reached the
+            exit. Destroying a wave does not end the game: the next wave
+            starts at once, so resisting is the only victory.
     """
 
     SETUP = "setup"
     RUNNING = "running"
-    VICTORY_ELIMINATION = "victory_elimination"
     DEFEAT = "defeat"
     VICTORY_RESISTANCE = "victory_resistance"
 
@@ -24,6 +24,6 @@ class SimulationStatus(Enum):
 
         Receives: nothing.
         Returns:
-            bool: True for the three end conditions of point 11.
+            bool: True for the two end conditions (defeat or resistance).
         """
         return self not in (SimulationStatus.SETUP, SimulationStatus.RUNNING)

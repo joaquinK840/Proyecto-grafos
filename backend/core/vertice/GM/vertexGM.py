@@ -1,9 +1,11 @@
 if __package__.startswith("backend."):
     from ..verticeCommon.vertexMain import VertexMain
     from .maze_vertex_role import MazeVertexRole
+    from ....utils.number_validator import validate_enum
 else:
     from core.vertice.verticeCommon.vertexMain import VertexMain
     from core.vertice.GM.maze_vertex_role import MazeVertexRole
+    from utils.number_validator import validate_enum
 
 
 class VertexGM(VertexMain):
@@ -45,9 +47,7 @@ class VertexGM(VertexMain):
         Raises:
             TypeError: if it is not a MazeVertexRole member.
         """
-        if not isinstance(role, MazeVertexRole):
-            raise TypeError("role must be a MazeVertexRole")
-        return role
+        return validate_enum(role, MazeVertexRole, "role")
 
     def get_role(self) -> MazeVertexRole:
         """Return the role of the vertex.

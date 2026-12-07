@@ -4,16 +4,14 @@ if __package__.startswith("backend."):
     from ..log_entry import LogEntry
     from ..log_kind import LogKind
     from ..scheduled_event import ScheduledEvent
-    from ..simulation_status import SimulationStatus
-    from .finish_simulation import finish_simulation
+    from .spawn_wave import spawn_next_wave
 else:
     from core.combate.funciones.resolve_combat_tick import resolve_combat_tick
     from core.simulacion.event_kind import EventKind
     from core.simulacion.log_entry import LogEntry
     from core.simulacion.log_kind import LogKind
     from core.simulacion.scheduled_event import ScheduledEvent
-    from core.simulacion.simulation_status import SimulationStatus
-    from core.simulacion.funciones.finish_simulation import finish_simulation
+    from core.simulacion.funciones.spawn_wave import spawn_next_wave
 
 
 def handle_combat_tick(simulation, event: ScheduledEvent) -> None:
@@ -29,9 +27,10 @@ def handle_combat_tick(simulation, event: ScheduledEvent) -> None:
         1. Resolves the attacks with ``resolve_combat_tick`` against the
            shared position of the convoy at this instant.
         2. Records every attack and every destroyed machine (with its
-           reward) and adds the rewards earned.
-        3. If no machine is left alive, the confrontation ends with victory
-           by elimination; otherwise the next update is scheduled.
+           reward) and adds the rewards to the budget (``Budget.earn``).
+        3. If no machine of the wave is left alive, the next wave starts at
+           the entry at this same instant (``spawn_next_wave``). The game
+           goes on either way, so the next update is always scheduled.
     """
     time = event.time
     convoy = simulation.get_convoy()
@@ -41,29 +40,26 @@ def handle_combat_tick(simulation, event: ScheduledEvent) -> None:
         simulation.get_towers(), units, convoy.position(time), time, simulation.get_beta(),
     )
 
-    for event in report.get_events():
-        simulation.record(LogEntry(time, LogKind.ATTACK, {
-            "tower_id": event.tower_id,
-            "soldier_id": event.soldier_id,
-            "soldier_type": event.soldier_type.value,
-            "target_ids": list(event.target_ids),
-            "damage": event.damage,
-            "killed_ids": list(event.killed_ids),
+    for attack in report.get_events():
+        simulation.get_log().record(LogEntry(time, LogKind.ATTACK, {
+            "tower_id": attack.tower_id,
+            "soldier_id": attack.soldier_id,
+            "soldier_type": attack.soldier_type.value,
+            "target_ids": list(attack.target_ids),
+            "damage": attack.damage,
+            "killed_ids": list(attack.killed_ids),
         }))
-        for unit_id in event.killed_ids:
-            simulation.record(LogEntry(time, LogKind.UNIT_DESTROYED, {
+        for unit_id in attack.killed_ids:
+            simulation.get_log().record(LogEntry(time, LogKind.UNIT_DESTROYED, {
                 "unit_id": unit_id,
                 "reward": rewards[unit_id],
-                "tower_id": event.tower_id,
-                "soldier_id": event.soldier_id,
+                "tower_id": attack.tower_id,
+                "soldier_id": attack.soldier_id,
             }))
-    simulation.add_rewards(report.get_total_reward())
+    simulation.get_budget().earn(report.get_total_reward())
 
     if convoy.is_destroyed():
-        finish_simulation(simulation, SimulationStatus.VICTORY_ELIMINATION, time, {
-            "reason": "every machine was destroyed",
-        })
-        return
+        spawn_next_wave(simulation, time)
     simulation.get_clock().schedule(
-        ScheduledEvent(simulation.next_combat_time(), EventKind.COMBAT_TICK)
+        ScheduledEvent(simulation.get_combat_schedule().next_time(), EventKind.COMBAT_TICK)
     )

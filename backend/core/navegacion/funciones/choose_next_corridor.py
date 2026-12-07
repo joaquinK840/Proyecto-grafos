@@ -1,4 +1,3 @@
-import math
 from functools import cmp_to_key
 
 if __package__.startswith("backend."):
@@ -7,12 +6,14 @@ if __package__.startswith("backend."):
     from ...grafo.grafoCommon.funciones.get_available_neighbors import get_available_neighbors
     from ...grafo.grafoCommon.funciones.run_dijkstra import run_dijkstra
     from ..navigation_decision import NavigationDecision
+    from ....utils.tolerances import same_float
 else:
     from core.grafo.grafoCommon.graph_errors import GraphValidationError
     from core.grafo.grafoCommon.funciones.follow_previous import follow_previous
     from core.grafo.grafoCommon.funciones.get_available_neighbors import get_available_neighbors
     from core.grafo.grafoCommon.funciones.run_dijkstra import run_dijkstra
     from core.navegacion.navigation_decision import NavigationDecision
+    from utils.tolerances import same_float
 
 
 def choose_next_corridor(current, previous, exit_vertex, weights: dict) -> NavigationDecision:
@@ -33,7 +34,7 @@ def choose_next_corridor(current, previous, exit_vertex, weights: dict) -> Navig
         2. Every available corridor e from ``current`` to n with a finite
            dist(n) is an option costing w(e) + dist(n) (best route whose
            first move is e).
-        3. Options are ordered by cost (compared with ``math.isclose``) and
+        3. Options are ordered by cost (compared with ``utils.tolerances.same_float``) and
            then by corridor id, so equal routes are decided deterministically.
         4. Anti-backtracking: if the best option returns to ``previous``
            (through ANY corridor, parallel ones included), the best option
@@ -89,10 +90,10 @@ def _compare_options(first: tuple, second: tuple) -> int:
     Returns:
         int: negative if ``first`` goes before, positive if after.
     How it works:
-        Costs that are equal up to rounding (``math.isclose``) are a tie,
+        Costs that are equal up to rounding (``same_float``) are a tie,
         resolved by the lexicographic order of the corridor ids.
     """
-    if not math.isclose(first[0], second[0], rel_tol=1e-9, abs_tol=1e-12):
+    if not same_float(first[0], second[0]):
         return -1 if first[0] < second[0] else 1
     first_id, second_id = first[1].get_id(), second[1].get_id()
     return (first_id > second_id) - (first_id < second_id)

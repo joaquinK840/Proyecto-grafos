@@ -64,4 +64,4 @@ def advance_simulation(simulation, seconds: float) -> list:
 
     if simulation.get_status() is SimulationStatus.RUNNING:
         clock.advance_to(target)
-    return simulation.get_log()[first_new:]
+    return simulation.get_log().since(first_new)

@@ -1,26 +1,17 @@
-import json
 import math
-import pathlib
 import unittest
 from backend.core.simulacion.log_kind import LogKind
+from backend.core.simulacion.simulation_errors import SimulationStateError
 from backend.core.arista.GE.travel_mode import TravelMode
 from backend.core.tropa.soldier_type import SoldierType
 from backend.core.vuelo.flight_status import FlightStatus
 from backend.core.vuelo.flight_errors import FlightRejectedError
-from backend.repository.scenario_repository import ScenarioRepository
-from backend.repository.simulation_repository import SimulationRepository
-from backend.schemas.scenario_schema import ScenarioPayload
 from backend.schemas.simulation_state_schema import SimulationStateResponse
-from backend.service.scenario.scenario import ScenarioService
-from backend.service.simulation.simulation import SimulationService
-
-
-SCENARIOS_DIR = pathlib.Path(__file__).resolve().parents[2] / "scenarios"
+from backend.tests.support import create_with_towers, fund_towers, kinds_of, read_scenario, simulation_service
 
 
 def build_simulation(scenario_name="ejemplo-completo.json", **parameter_overrides):
-    scenario_path = SCENARIOS_DIR / scenario_name
-    data = json.loads(scenario_path.read_text(encoding="utf-8"))
+    data = read_scenario(scenario_name)
     data["parameters"].update({
         "helicopter_count": 2,
         "helicopter_speed": 10,
@@ -29,10 +20,8 @@ def build_simulation(scenario_name="ejemplo-completo.json", **parameter_override
         "helicopter_max_uses": 2,
     })
     data["parameters"].update(parameter_overrides)
-    scenarios = ScenarioRepository()
-    ScenarioService(scenarios).load(ScenarioPayload.model_validate(data))
-    service = SimulationService(scenarios, SimulationRepository())
-    simulation = service.create()
+    service = simulation_service(fund_towers(data))
+    simulation = create_with_towers(service)
     for _ in range(data["parameters"]["helicopter_count"]):
         service.recruit_helicopter()
     return simulation
@@ -43,10 +32,6 @@ def recruit_infantry(simulation, count):
         simulation.recruit_soldier(SoldierType.INFANTRY)
         for _ in range(count)
     ]
-
-
-def log_kinds(entries):
-    return [entry.kind for entry in entries]
 
 
 class FlightAuthorizationTests(unittest.TestCase):
@@ -70,9 +55,9 @@ class FlightAuthorizationTests(unittest.TestCase):
             [
                 (helicopter.get_id(), helicopter.get_uses_remaining(),
                  helicopter.get_status(), helicopter.get_position().get_id())
-                for helicopter in simulation.get_helicopters()
+                for helicopter in simulation.get_fleet().get_helicopters().all()
             ],
-            len(simulation.get_flights()),
+            len(simulation.get_fleet().get_flights().all()),
             simulation.get_clock().pending(),
             len(simulation.get_log()),
         )
@@ -120,14 +105,14 @@ class FlightAuthorizationTests(unittest.TestCase):
             "helicopter-01", "B", "T1", [soldier.get_id()],
         )
         one_use_simulation.start()
-        one_use_simulation.advance(60)
+        one_use_simulation.advance(10)  # the whole operation takes about 4 s
         self.assertEqual(
-            one_use_simulation.get_helicopters()[0].get_uses_remaining(), 0
+            one_use_simulation.get_fleet().get_helicopters().all()[0].get_uses_remaining(), 0
         )
         before = (
             one_use_simulation.get_budget().get_available(),
             one_use_simulation.get_budget().get_reserved(),
-            len(one_use_simulation.get_flights()),
+            len(one_use_simulation.get_fleet().get_flights().all()),
         )
         with self.assertRaises(FlightRejectedError):
             one_use_simulation.order_flight(
@@ -136,8 +121,16 @@ class FlightAuthorizationTests(unittest.TestCase):
         self.assertEqual(before, (
             one_use_simulation.get_budget().get_available(),
             one_use_simulation.get_budget().get_reserved(),
-            len(one_use_simulation.get_flights()),
+            len(one_use_simulation.get_fleet().get_flights().all()),
         ))
+
+    def test_rejects_a_flight_after_the_confrontation_ended(self):
+        simulation = build_simulation()
+        soldier = recruit_infantry(simulation, 1)[0]
+        simulation.start()
+        simulation.advance(60)  # the undefended convoy reaches the exit at 22.5 s
+        with self.assertRaises(SimulationStateError):
+            simulation.order_flight("helicopter-01", "B", "T1", [soldier.get_id()])
 
     def test_rejects_insufficient_budget_without_changing_soldiers_or_capacity(self):
         simulation = build_simulation(helicopter_cost=2000)
@@ -147,7 +140,7 @@ class FlightAuthorizationTests(unittest.TestCase):
             simulation.get_budget().get_reserved(),
             soldier.get_status(),
             simulation.find_tower("T1").get_reservations(),
-            len(simulation.get_flights()),
+            len(simulation.get_fleet().get_flights().all()),
         )
 
         with self.assertRaises(FlightRejectedError):
@@ -158,7 +151,7 @@ class FlightAuthorizationTests(unittest.TestCase):
             simulation.get_budget().get_reserved(),
             soldier.get_status(),
             simulation.find_tower("T1").get_reservations(),
-            len(simulation.get_flights()),
+            len(simulation.get_fleet().get_flights().all()),
         ))
 
 
@@ -177,7 +170,7 @@ class FlightOperationTests(unittest.TestCase):
             "T1",
             [soldier.get_id() for soldier in soldiers],
         )
-        helicopter = simulation.get_helicopters()[0]
+        helicopter = simulation.get_fleet().get_helicopters().all()[0]
         self.assertEqual(helicopter.get_uses_remaining(), 1)
         self.assertEqual(helicopter.get_status().value, "in_flight")
         self.assertEqual(simulation.get_budget().get_reserved(), 100)
@@ -189,9 +182,9 @@ class FlightOperationTests(unittest.TestCase):
         simulation.start()
         first_leg_time = 2 ** 0.5 / 2
         simulation.advance(first_leg_time - 0.01)
-        self.assertEqual(len(simulation.find_flight(flight.get_id()).get_onboard_soldiers()), 4)
+        self.assertEqual(len(simulation.get_fleet().get_flights().find(flight.get_id()).get_onboard_soldiers()), 4)
         entries = simulation.advance(0.02)
-        self.assertIn(LogKind.FLIGHT_DISTRIBUTION, log_kinds(entries))
+        self.assertIn(LogKind.FLIGHT_DISTRIBUTION, kinds_of(entries))
         self.assertEqual(
             [soldier.get_id() for soldier in simulation.find_tower("T1").get_occupants()],
             ["infantry-01", "infantry-02", "infantry-03"],
@@ -206,7 +199,7 @@ class FlightOperationTests(unittest.TestCase):
         self.assertEqual(simulation.get_budget().get_reserved(), 0)
         self.assertEqual(simulation.get_budget().get_available(), 500)
         self.assertEqual(soldiers[3].get_location_id(), "B")
-        self.assertEqual(simulation.get_flights(), [])
+        self.assertEqual(simulation.get_fleet().get_flights().all(), [])
 
     def test_reserves_entire_distribution_to_prevent_simultaneous_overbooking(self):
         simulation = build_simulation(helicopter_count=2)
@@ -334,21 +327,22 @@ class FlightOperationTests(unittest.TestCase):
     def test_empty_approach_is_timed_and_cancelled_before_pickup_keeps_soldiers_at_origin(self):
         simulation = build_simulation(helicopter_speed=0.01)
         soldier = recruit_infantry(simulation, 1)[0]
-        simulation.order_transport("B", "P1", TravelMode.FOOT, [soldier.get_id()])
+        simulation.order_transport("B", "T1", TravelMode.FOOT, [soldier.get_id()])  # e19, 12 s
         simulation.start()
-        simulation.advance(6)
-        self.assertEqual(soldier.get_location_id(), "P1")
+        simulation.advance(12)
+        self.assertEqual(soldier.get_location_id(), "T1")
 
         flight = simulation.order_flight(
-            "helicopter-01", "P1", "T1", [soldier.get_id()],
+            "helicopter-01", "T1", "T2", [soldier.get_id()],
         )
-        self.assertAlmostEqual(flight.get_arrival_time(), 6 + math.sqrt(200) / 0.01)
+        # Empty approach B (8, 6) -> T1 (14, 26).
+        self.assertAlmostEqual(flight.get_arrival_time(), 12 + math.sqrt(436) / 0.01)
         self.assertFalse(soldier.is_available())
         simulation.advance(60)
 
         self.assertEqual(flight.get_status(), FlightStatus.CANCELLED)
-        self.assertEqual(soldier.get_location_id(), "P1")
-        self.assertEqual(soldier.get_status().value, "at_position")
+        self.assertEqual(soldier.get_location_id(), "T1")
+        self.assertEqual(soldier.get_status().value, "in_tower")
         self.assertTrue(soldier.is_available())
         self.assertEqual(simulation.get_budget().get_reserved(), 0)
         self.assertEqual(simulation.get_budget().get_available(), 1300)
@@ -380,9 +374,9 @@ class FlightOperationTests(unittest.TestCase):
             ["at_base", "at_base", "at_base", "at_base"],
         )
         self.assertEqual(
-            simulation.get_helicopters()[0].get_position().get_id(), "B"
+            simulation.get_fleet().get_helicopters().all()[0].get_position().get_id(), "B"
         )
-        self.assertIn(LogKind.FLIGHT_CANCELLED, log_kinds(simulation.get_log()))
+        self.assertIn(LogKind.FLIGHT_CANCELLED, kinds_of(simulation.get_log()))
 
 
 if __name__ == "__main__":

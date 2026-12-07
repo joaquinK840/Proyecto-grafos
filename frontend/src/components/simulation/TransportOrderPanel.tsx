@@ -1,25 +1,16 @@
 import { useState } from "react";
-import { Bike, Footprints, HardHat, PauseCircle, Send } from "lucide-react";
-import { POSITION_STYLES } from "../../presentation/elevatedGraphView";
-import { formatSeconds } from "../../presentation/formatters";
-import {
-  formatSoldierName,
-  formatSoldierCount,
-  SOLDIER_LABELS,
-  TRAVEL_MODE_CAPACITY,
-  TRAVEL_MODE_LABELS,
-} from "../../presentation/soldierCatalog";
-import { SOLDIER_SPRITES } from "../../presentation/unitSprites";
+import { Bike, Footprints, Send } from "lucide-react";
+import { useSoldierSelection } from "../../hooks/useSoldierSelection";
+import { TRAVEL_MODE_CAPACITY, TRAVEL_MODE_LABELS } from "../../presentation/soldierCatalog";
 import type { TransportOrder } from "../../services/simulationApi";
-import type { VertexGE } from "../../types/graph";
-import type { RosterSoldier, SimulationState, SoldierType, TravelMode, TripState } from "../../types/simulation";
+import type { SimulationState, TravelMode } from "../../types/simulation";
 import { Panel } from "../ui/Panel";
-import { UnitSprite } from "../ui/UnitSprite";
+import { OriginSelect } from "./OriginSelect";
+import { SoldierPicker } from "./SoldierPicker";
+import { TripList } from "./TripList";
 
 interface TransportOrderPanelProps {
   state: SimulationState;
-  /** GE positions (possible origins and destinations). */
-  positions: VertexGE[];
   /** False once the confrontation ended. */
   enabled: boolean;
   /** Send the order; resolves to true when the backend accepted it. */
@@ -31,97 +22,64 @@ interface TransportOrderPanelProps {
  *
  * The user picks where the soldiers are (only positions with available
  * soldiers), which soldiers go (1 on foot, 1 or 2 by motorcycle), where
- * they go (any GE position; built towers show their free places counting
- * reservations) and the mode. The backend runs every check of point 7 and
+ * they go (only built towers, with their free places counting reservations;
+ * the backend rejects any other destination) and the mode. The backend runs every check of point 7 and
  * answers with the reason when it rejects the order; the form only helps
- * to build valid requests.
+ * to build valid requests. The origin and soldier choice is shared with
+ * the flight form (``useSoldierSelection``).
  *
  * @param props.state Current confrontation (soldiers, towers and trips).
- * @param props.positions GE vertices.
  * @param props.enabled Whether orders are still allowed.
  * @param props.onOrder Send an order.
  */
-export function TransportOrderPanel({ state, positions, enabled, onOrder }: TransportOrderPanelProps) {
-  const [originChoice, setOriginChoice] = useState("");
+export function TransportOrderPanel({ state, enabled, onOrder }: TransportOrderPanelProps) {
   const [destinationChoice, setDestinationChoice] = useState("");
   const [mode, setMode] = useState<TravelMode>("moto");
-  const [selected, setSelected] = useState<string[]>([]);
-
-  const available = state.soldiers.filter(
-    (soldier) => soldier.status !== "in_transit" && !soldier.flight_id && !soldier.trip_id,
-  );
-  const origins = originsOf(available, state.base_id);
-  const originId = origins.includes(originChoice) ? originChoice : (origins[0] ?? "");
-  const atOrigin = available.filter((soldier) => soldier.location_id === originId);
   const capacity = TRAVEL_MODE_CAPACITY[mode];
-  const chosen = selected.filter((id) => atOrigin.some((soldier) => soldier.id === id)).slice(0, capacity);
-  const destinations = positions.filter((position) => position.id !== originId);
-  const destinationId = destinations.some((position) => position.id === destinationChoice)
+  const selection = useSoldierSelection(state, capacity);
+  const { originId, chosen } = selection;
+
+  const destinations = state.towers.filter((tower) => tower.id !== originId);
+  const destinationId = destinations.some((tower) => tower.id === destinationChoice)
     ? destinationChoice
     : "";
-  const freeByTower = new Map(state.towers.map((tower) => [tower.id, tower.free_capacity]));
-  const typeOf = new Map(state.soldiers.map((soldier) => [soldier.id, soldier.type]));
-  const nameOf = new Map(
-    state.soldiers.map((soldier) => [
-      soldier.id,
-      formatSoldierName(soldier.type, soldier.id),
-    ]),
-  );
-
-  /**
-   * Add or remove a soldier from the order, respecting the mode capacity.
-   *
-   * @param soldierId Soldier clicked.
-   */
-  function toggleSoldier(soldierId: string) {
-    setSelected(chosen.includes(soldierId) ? chosen.filter((id) => id !== soldierId) : [...chosen, soldierId]);
-  }
 
   /** Send the order and clear the soldier selection when accepted. */
   async function submit() {
     const accepted = await onOrder({ originId, destinationId, mode, soldierIds: chosen });
-    if (accepted) setSelected([]);
+    if (accepted) selection.clear();
   }
 
   return (
     <Panel
       title="Traslado terrestre"
-      description="A pie viaja 1 soldado por operación; en moto, 1 o 2 juntos. Mientras viajan no atacan."
+      description="Solo hacia torres construidas. A pie viaja 1 soldado por operación; en moto, 1 o 2 juntos. Mientras viajan no atacan."
     >
-      {origins.length === 0 ? (
+      {selection.origins.length === 0 ? (
         <p className="text-sm text-slate-400">Compra soldados: aparecerán en la base listos para trasladarse.</p>
       ) : (
         <div className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-2">
+            <OriginSelect
+              label="Origen"
+              origins={selection.origins}
+              value={originId}
+              countAt={selection.countAt}
+              onChange={selection.setOriginId}
+              disabled={!enabled}
+            />
             <label className="text-xs text-slate-400">
-              Origen
-              <select
-                className="field-control mt-1 text-sm"
-                value={originId}
-                onChange={(event) => setOriginChoice(event.target.value)}
-                disabled={!enabled}
-              >
-                {origins.map((id) => (
-                  <option key={id} value={id}>
-                    {id} ({formatSoldierCount(
-                      available.filter((soldier) => soldier.location_id === id).length,
-                    )})
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="text-xs text-slate-400">
-              Destino
+              Torre de destino
               <select
                 className="field-control mt-1 text-sm"
                 value={destinationId}
                 onChange={(event) => setDestinationChoice(event.target.value)}
-                disabled={!enabled}
+                disabled={!enabled || destinations.length === 0}
               >
-                <option value="">Elige una posición…</option>
-                {destinations.map((position) => (
-                  <option key={position.id} value={position.id}>
-                    {describeDestination(position, freeByTower.get(position.id))}
+                <option value="">{destinations.length ? "Elige una torre…" : "No hay torres construidas"}</option>
+                {destinations.map((tower) => (
+                  <option key={tower.id} value={tower.id} disabled={tower.free_capacity === 0}>
+                    {tower.id} · {tower.free_capacity} {tower.free_capacity === 1 ? "lugar libre" : "lugares libres"}
                   </option>
                 ))}
               </select>
@@ -148,30 +106,14 @@ export function TransportOrderPanel({ state, positions, enabled, onOrder }: Tran
             </span>
           </div>
 
-          <ul className="flex flex-wrap gap-2">
-            {atOrigin.map((soldier) => {
-              const isChosen = chosen.includes(soldier.id);
-              return (
-                <li key={soldier.id}>
-                  <label
-                    className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-xs ${
-                      isChosen ? "border-indigo-400 bg-indigo-500/20 text-white" : "border-slate-700 text-slate-300"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="accent-indigo-500"
-                      checked={isChosen}
-                      onChange={() => toggleSoldier(soldier.id)}
-                      disabled={!enabled || (!isChosen && chosen.length >= capacity)}
-                    />
-                    <UnitSprite src={SOLDIER_SPRITES[soldier.type]} alt="" size="sm" />
-                    {formatSoldierName(soldier.type, soldier.id)}
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
+          <SoldierPicker
+            soldiers={selection.atOrigin}
+            chosen={chosen}
+            capacity={capacity}
+            onToggle={selection.toggle}
+            enabled={enabled}
+            tone="indigo"
+          />
 
           <button
             type="button"
@@ -185,96 +127,8 @@ export function TransportOrderPanel({ state, positions, enabled, onOrder }: Tran
         </div>
       )}
 
-      {state.trips.length > 0 && (
-        <div className="mt-4 space-y-2">
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">En curso</p>
-          {state.trips.map((trip) => (
-            <TripRow key={trip.id} trip={trip} now={state.time} typeOf={typeOf} nameOf={nameOf} />
-          ))}
-        </div>
-      )}
+      <TripList state={state} />
     </Panel>
   );
 }
 
-/**
- * Positions where there are soldiers that can receive an order.
- *
- * @param soldiers Soldiers that are not in transit.
- * @param baseId Base id (listed first).
- * @returns Unique location ids, base first, then alphabetical.
- */
-function originsOf(soldiers: RosterSoldier[], baseId: string): string[] {
-  const ids = [...new Set(soldiers.map((soldier) => soldier.location_id).filter((id): id is string => id !== null))];
-  return ids.sort((a, b) => (a === baseId ? -1 : b === baseId ? 1 : a.localeCompare(b)));
-}
-
-/**
- * Text of a destination option.
- *
- * @param position GE vertex.
- * @param free Free places when it is a built tower (undefined otherwise).
- * @returns For example "T1 · torre (2 libres)" or "P1 · Tránsito".
- */
-function describeDestination(position: VertexGE, free: number | undefined): string {
-  if (free !== undefined) return `${position.id} · torre (${free} libres)`;
-  return `${position.id} · ${POSITION_STYLES[position.position_type].label}`;
-}
-
-/** Spanish title of the repair crew walks. */
-const CREW_TITLES: Record<string, string> = {
-  repair_outbound: "Cuadrilla · ida al puente",
-  repair_return: "Cuadrilla · vuelta a la base",
-};
-
-/**
- * One active trip: a soldier transport (with the sprites of its soldiers)
- * or the walk of a repair crew.
- *
- * @param props.trip Trip state.
- * @param props.now Current logical time.
- * @param props.typeOf Specialty of every soldier id.
- */
-function TripRow({
-  trip,
-  now,
-  typeOf,
-  nameOf,
-}: {
-  trip: TripState;
-  now: number;
-  typeOf: Map<string, SoldierType>;
-  nameOf: Map<string, string>;
-}) {
-  const stalled = trip.status === "stalled";
-  const crewTitle = CREW_TITLES[trip.purpose];
-  return (
-    <div className={`trip-row ${stalled ? "is-stalled" : crewTitle ? "is-crew" : ""}`}>
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 font-medium text-slate-100">
-          {crewTitle && <HardHat size={14} className="text-orange-300" />}
-          {trip.unit_ids.map((id) => {
-            const type = typeOf.get(id);
-            return type ? <UnitSprite key={id} src={SOLDIER_SPRITES[type]} alt={SOLDIER_LABELS[type]} size="sm" /> : null;
-          })}
-          {trip.id} · {crewTitle ?? TRAVEL_MODE_LABELS[trip.mode]}
-        </span>
-        <span className="tabular-nums text-slate-300">
-          {stalled || trip.arrival_time === null ? (
-            <span className="inline-flex items-center gap-1 text-yellow-200">
-              <PauseCircle size={12} /> detenido en {trip.current_vertex_id}
-            </span>
-          ) : (
-            `llega en ${formatSeconds(Math.max(0, trip.arrival_time - now))}`
-          )}
-        </span>
-      </div>
-      <p className="mt-0.5 text-slate-400">
-        {trip.unit_ids.map((id) => nameOf.get(id) ?? id).join(", ")} · {trip.origin_id} → {trip.destination_id}
-      </p>
-      <p className="text-[11px] text-slate-500">
-        {stalled ? "Sin ruta: reanudará cuando vuelva la conectividad." : `Ruta: ${trip.route.join(" → ")}`}
-      </p>
-    </div>
-  );
-}

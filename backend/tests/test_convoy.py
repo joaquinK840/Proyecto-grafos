@@ -5,11 +5,7 @@ from backend.core.convoy.convoy_status import ConvoyStatus
 from backend.core.convoy.enemy_type import EnemyType
 from backend.core.convoy.funciones.build_convoy_units import build_convoy_units
 from backend.tests.maze_fixtures import diamond_maze
-
-
-def ids(items) -> list:
-    """Return the identifiers of units or vertices."""
-    return [item.get_id() for item in items]
+from backend.tests.support import ids
 
 
 class BuildConvoyUnitsTests(unittest.TestCase):

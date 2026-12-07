@@ -1,7 +1,9 @@
 if __package__.startswith("backend."):
     from ...grafo.MST.spanning_tree import SpanningTree
+    from .funciones.total_length import total_length
 else:
     from core.grafo.MST.spanning_tree import SpanningTree
+    from core.torre.planificacion.funciones.total_length import total_length
 
 
 class TowerPlan:
@@ -58,6 +60,16 @@ class TowerPlan:
         """
         return list(self._towers)
 
+    def get_tower_ids(self) -> list:
+        """Return the positions of the chosen towers.
+
+        Receives: nothing.
+        Returns:
+            list[str]: GE ids in the order they were chosen (the suggestion
+            shown to the player during a confrontation).
+        """
+        return [selected.vertex.get_id() for selected in self._towers]
+
     def get_tower_limit(self) -> int:
         """Return K, the maximum number of towers.
 
@@ -111,7 +123,7 @@ class TowerPlan:
         Returns:
             float: sum of l(e) of the covered corridors (each counted once).
         """
-        return sum(corridor.get_length() for corridor in self.get_covered_corridors())
+        return total_length(self.get_covered_corridors())
 
     def get_total_length(self) -> float:
         """Return the total length of every corridor.
@@ -120,7 +132,7 @@ class TowerPlan:
         Returns:
             float: sum of l(e) of all the corridors considered.
         """
-        return sum(corridor.get_length() for corridor in self._corridors)
+        return total_length(self._corridors)
 
     def get_coverage_ratio(self) -> float:
         """Return the fraction of corridor length that is watched.

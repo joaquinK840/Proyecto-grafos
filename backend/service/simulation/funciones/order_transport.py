@@ -1,9 +1,11 @@
 if __package__.startswith("backend."):
-    from ....core.arista.GE.travel_mode import TravelMode
     from ....core.simulacion.simulation import Simulation
+    from ....core.arista.GE.travel_mode import TravelMode
+    from .collect_new_entries import collect_new_entries
 else:
-    from core.arista.GE.travel_mode import TravelMode
     from core.simulacion.simulation import Simulation
+    from core.arista.GE.travel_mode import TravelMode
+    from service.simulation.funciones.collect_new_entries import collect_new_entries
 
 
 def order_transport(simulation: Simulation, origin_id: str, destination_id: str,
@@ -17,12 +19,11 @@ def order_transport(simulation: Simulation, origin_id: str, destination_id: str,
         mode: FOOT or MOTO.
         soldier_ids: soldiers to move.
     Returns:
-        tuple[Simulation, list[LogEntry]]: the same simulation, with the new
-        transport, and the log entries the order produced.
+        tuple[Simulation, list[LogEntry]]: the simulation and the entries
+        the order produced.
     How it works:
-        Delegates to ``Simulation.order_transport`` (core checks of point 7;
-        a rejected request changes nothing).
+        Delegates to ``Simulation.order_transport`` (a rejected request
+        changes nothing) through ``collect_new_entries``.
     """
-    first_new = len(simulation.get_log())
-    simulation.order_transport(origin_id, destination_id, mode, soldier_ids)
-    return simulation, simulation.get_log()[first_new:]
+    return collect_new_entries(simulation, lambda: simulation.order_transport(
+        origin_id, destination_id, mode, soldier_ids))

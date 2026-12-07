@@ -30,16 +30,16 @@ def handle_bridge_rebuilt(simulation, event: ScheduledEvent) -> None:
            desplazamiento", point 8).
         3. The crew walks back to the base.
     """
-    job = simulation.find_job(event.subject_id)
+    job = simulation.get_repairs().get_jobs().find(event.subject_id)
     if job is None:
         return
     bridge = job.get_bridge()
     bridge.rebuild()
-    simulation.record(LogEntry(event.time, LogKind.BRIDGE_REBUILT, {
+    simulation.get_log().record(LogEntry(event.time, LogKind.BRIDGE_REBUILT, {
         "bridge_id": bridge.get_id(),
         "job_id": job.get_id(),
         "resistance": bridge.get_current_resistance(),
-        "engineer_ids": [engineer.get_id() for engineer in job.get_engineers()],
+        "engineer_ids": job.get_engineer_ids(),
     }))
     retry_stalled_trips(simulation, event.time)
     send_crew_home(simulation, job, event.time)

@@ -35,5 +35,4 @@ def build_scenario(payload: ScenarioPayload) -> Scenario:
         ge=ge,
         gm=gm,
         parameters=payload.parameters.model_dump(),
-        convoy=payload.convoy.model_dump(),
     )

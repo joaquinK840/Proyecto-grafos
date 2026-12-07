@@ -5,6 +5,8 @@ import { Panel } from "../ui/Panel";
 
 interface EventLogProps {
   entries: LogEntry[];
+  /** Stretch to the parent height instead of a fixed maximum. */
+  fill?: boolean;
 }
 
 /**
@@ -16,8 +18,9 @@ interface EventLogProps {
  * list scrolls to the bottom so the latest events stay visible.
  *
  * @param props.entries Accumulated log entries, oldest first.
+ * @param props.fill Stretch to the parent height (the list scrolls inside it).
  */
-export function EventLog({ entries }: EventLogProps) {
+export function EventLog({ entries, fill = false }: EventLogProps) {
   const lines = useMemo(() => entries.map(describeLogEntry), [entries]);
   const listRef = useRef<HTMLOListElement>(null);
 
@@ -27,9 +30,12 @@ export function EventLog({ entries }: EventLogProps) {
   }, [lines.length]);
 
   return (
-    <Panel title="Bitácora" description="Qué ocurrió y por qué, en orden cronológico.">
+    <Panel title="Bitácora" description="Qué ocurrió y por qué, en orden cronológico." fill={fill}>
       {lines.length ? (
-        <ol ref={listRef} className="max-h-[34rem] space-y-1.5 overflow-y-auto pr-1">
+        <ol
+          ref={listRef}
+          className={`space-y-1.5 overflow-y-auto pr-1 ${fill ? "max-h-[24rem] min-h-0 flex-1 xl:max-h-none" : "max-h-[34rem]"}`}
+        >
           {lines.map((line, index) => (
             <li key={index} className={`log-line tone-log-${line.tone}`}>
               <span className="log-time">{line.time}</span>

@@ -1,10 +1,12 @@
 from fastapi import APIRouter
 
 if __package__.startswith("backend."):
-    from ..schemas.scenario_schema import ScenarioLoadResponse, ScenarioPayload
+    from ..schemas.scenario_load_response_schema import ScenarioLoadResponse
+    from ..schemas.scenario_schema import ScenarioPayload
     from ..service.scenario.scenario import scenario_service
 else:
-    from schemas.scenario_schema import ScenarioLoadResponse, ScenarioPayload
+    from schemas.scenario_load_response_schema import ScenarioLoadResponse
+    from schemas.scenario_schema import ScenarioPayload
     from service.scenario.scenario import scenario_service
 
 

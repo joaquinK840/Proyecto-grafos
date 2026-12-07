@@ -9,6 +9,22 @@ else:
 
 
 class FlightStateResponse(BaseModel):
+    """API representation of an active helicopter operation (point 9).
+
+    Attributes:
+        id: flight id.
+        helicopter_id: aircraft serving it.
+        status: approaching, in_flight or returning.
+        unit_ids: every passenger of the operation.
+        onboard_ids: passengers currently on board.
+        origin_id / destination_id: pickup and chosen tower.
+        route: vertex ids still to visit.
+        next_vertex_id: stop it flies to (None between legs).
+        arrival_time: estimated end of the whole operation.
+        planned_tower_ids: towers still to visit, in order.
+        x, y: position now.
+    """
+
     id: str
     helicopter_id: str
     status: str
@@ -25,6 +41,14 @@ class FlightStateResponse(BaseModel):
 
     @classmethod
     def from_entity(cls, flight: Flight, now: float) -> "FlightStateResponse":
+        """Build the response from a core flight.
+
+        Receives:
+            flight: Flight.
+            now: current logical time (for the position).
+        Returns:
+            FlightStateResponse: serializable representation.
+        """
         stop = flight.get_current_stop()
         x, y = flight.position(now)
         return cls(

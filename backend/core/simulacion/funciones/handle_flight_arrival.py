@@ -1,69 +1,46 @@
 if __package__.startswith("backend."):
-    from ..event_kind import EventKind
-    from ..log_entry import LogEntry
-    from ..log_kind import LogKind
-    from ..scheduled_event import ScheduledEvent
     from ...vuelo.flight_stop import FlightStopKind
-    from ...tropa.soldier_status import SoldierStatus
+    from ..scheduled_event import ScheduledEvent
+    from .arrive_flight_base import arrive_flight_base
+    from .arrive_flight_tower import arrive_flight_tower
+    from .arrive_pickup import arrive_pickup
+    from .schedule_flight_arrival import schedule_flight_arrival
 else:
-    from core.simulacion.event_kind import EventKind
-    from core.simulacion.log_entry import LogEntry
-    from core.simulacion.log_kind import LogKind
-    from core.simulacion.scheduled_event import ScheduledEvent
     from core.vuelo.flight_stop import FlightStopKind
-    from core.tropa.soldier_status import SoldierStatus
+    from core.simulacion.scheduled_event import ScheduledEvent
+    from core.simulacion.funciones.arrive_flight_base import arrive_flight_base
+    from core.simulacion.funciones.arrive_flight_tower import arrive_flight_tower
+    from core.simulacion.funciones.arrive_pickup import arrive_pickup
+    from core.simulacion.funciones.schedule_flight_arrival import schedule_flight_arrival
+
+
+# Kind of stop -> what happens when the helicopter lands there. A new kind of
+# stop is a new row.
+_ARRIVAL_BY_STOP_KIND = {
+    FlightStopKind.PICKUP: arrive_pickup,
+    FlightStopKind.TOWER: arrive_flight_tower,
+    FlightStopKind.BASE: arrive_flight_base,
+}
 
 
 def handle_flight_arrival(simulation, event: ScheduledEvent) -> None:
-    """Resolve one helicopter stop and schedule the next leg, if any."""
-    flight = simulation.find_flight(event.subject_id)
+    """Process a helicopter landing at a stop of its itinerary.
+
+    Receives:
+        simulation: running Simulation.
+        event: the FLIGHT_ARRIVAL taken from the agenda; ``subject_id`` is
+            the flight id and ``time`` the exact landing instant.
+    Returns:
+        None.
+    How it works:
+        Completes the leg, runs what that kind of stop does (pickup, tower
+        unloading or return to the base) and, unless the operation just
+        ended at the base, takes off towards the next stop.
+    """
+    flight = simulation.get_fleet().get_flights().find(event.subject_id)
     if flight is None:
         return
-
     stop = flight.finish_leg()
-    if stop.kind is FlightStopKind.PICKUP:
-        tower = simulation.find_tower(stop.vertex.get_id())
-        for soldier in flight.get_passengers():
-            soldier.release_flight_reservation()
-            if tower is not None and soldier.get_status() is SoldierStatus.IN_TOWER:
-                tower.leave(soldier.get_id())
-            else:
-                soldier.depart()
-        if tower is not None:
-            tower.activate_departure_reservations(flight.get_id())
-        flight.board()
-        simulation.record(LogEntry(event.time, LogKind.FLIGHT_PICKUP, {
-            "flight_id": flight.get_id(),
-            "origin": stop.vertex.get_id(),
-            "soldier_ids": [soldier.get_id() for soldier in flight.get_onboard_soldiers()],
-        }))
-    elif stop.kind is FlightStopKind.TOWER:
-        tower = simulation.find_tower(stop.vertex.get_id())
-        for soldier in flight.unload(stop.soldier_ids):
-            tower.arrive(soldier, event.time)
-        simulation.record(LogEntry(event.time, LogKind.FLIGHT_DISTRIBUTION, {
-            "flight_id": flight.get_id(),
-            "tower_id": tower.get_id(),
-            "soldier_ids": list(stop.soldier_ids),
-        }))
-    else:
-        for soldier in flight.unload(stop.soldier_ids):
-            soldier.stand_at(stop.vertex.get_id(), stop.vertex.is_base())
-        flight.finish()
-        helicopter = flight.get_helicopter()
-        helicopter.finish_flight(simulation.get_elevated().get_base())
-        simulation.get_budget().commit_reservation(helicopter.get_cost())
-        simulation.drop_flight(flight.get_id())
-        simulation.record(LogEntry(event.time, LogKind.FLIGHT_COMPLETED, {
-            "flight_id": flight.get_id(),
-            "helicopter_id": helicopter.get_id(),
-            "returned_soldier_ids": list(stop.soldier_ids),
-            "cost": helicopter.get_cost(),
-            "uses_remaining": helicopter.get_uses_remaining(),
-        }))
-        return
-
-    flight.next_leg(event.time)
-    simulation.get_clock().schedule(ScheduledEvent(
-        flight.get_arrival_time(), EventKind.FLIGHT_ARRIVAL, flight.get_id(),
-    ))
+    _ARRIVAL_BY_STOP_KIND[stop.kind](simulation, flight, stop, event.time)
+    if stop.kind is not FlightStopKind.BASE:
+        schedule_flight_arrival(simulation, flight, event.time)

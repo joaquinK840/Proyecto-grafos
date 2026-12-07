@@ -1,348 +1,260 @@
 # Proyecto de grafos
 
-## Presentación
+Sistema de defensa para el corredor estratégico «La derrota del dictador
+General P. Tardo». La aplicación simula la defensa de un corredor sobre dos
+grafos que comparten el mismo plano: una red elevada (GE), por la que se
+mueven las fuerzas humanas, y un laberinto (GM), por el que avanza el convoy
+enemigo. Usa estructuras de datos propias, algoritmos de caminos, un reloj
+lógico de eventos y una interfaz gráfica para mostrar la simulación.
 
-**Proyecto:** Sistema de defensa para el corredor estratégico “La derrota del
-dictador General P. Tardo”.
+| | |
+| --- | --- |
+| **Integrantes** | Jaider León Díaz · Joaquín Esteban Hoyos |
+| **Presentado a** | Jeferson Arango López |
+| **Asignatura** | Estructuras de datos |
+| **Tecnologías** | Python, FastAPI, Pydantic · React, TypeScript, Vite, Tailwind CSS |
+| **Ramas** | `develop` es la principal; `joaquin` y `jaider` se integran en ella; `main` queda en desuso |
 
-Esta aplicación permite simular la defensa de un corredor mediante dos redes
-de movimiento: una red elevada utilizada por las fuerzas humanas y un laberinto
-por el que avanza el convoy enemigo. Utiliza grafos, estructuras propias,
-algoritmos de caminos, planificación defensiva y una interfaz gráfica para
-mostrar el estado de la simulación.
+## Documentación
 
-**Integrantes**
+| Documento | Contenido |
+| --- | --- |
+| [manual-usuario.pdf](./manual-usuario.pdf) | Requisitos, instalación, ejecución del backend y del frontend, pruebas, uso de cada vista paso a paso, reglas del juego, creación de escenarios y solución de problemas. |
+| [manual-tecnico.pdf](./manual-tecnico.pdf) | Arquitectura, modelo de grafos, invariantes, estructuras auxiliares, algoritmos y complejidad, simulación, API, escenarios, pruebas, decisiones de diseño y autoría. |
+| [ProyectoGrafos.pdf](./ProyectoGrafos.pdf) | Enunciado del proyecto. |
 
-- Jaider León Diaz
-- Joaquin Hoyos
-
-**Presentado a:** Jeferson Arango Lopez
-
-**Tecnologías:** Python, FastAPI, Pydantic, React, TypeScript, Vite, D3.js y
-Tailwind CSS.
-
-## Estado actual
-
-### Completado
-
-- [x] Backend ejecutable con FastAPI.
-- [x] Frontend ejecutable con React, TypeScript y Vite.
-- [x] Creación y consulta de vértices.
-- [x] Creación y consulta de aristas dirigidas con peso.
-- [x] Visualización y selección de vértices.
-- [x] Recorridos BFS y DFS.
-- [x] Entidades base de vértices y aristas GE/GM.
-- [x] Validación centralizada de valores numéricos e identificadores.
-- [x] Carga y validación inicial de escenarios JSON.
-- [x] Cálculo del menor tiempo entre entrada y salida de GM.
-- [x] Interfaz moderna del centro de operaciones.
-- [x] Cabecera, tarjetas métricas y controles visuales reutilizables.
-- [x] Favicon personalizado de SismoLab AVL.
-
-### Pendiente
-
-- [x] Integrar el escenario cargado con las estructuras visuales GE/GM.
-- [x] Construir el árbol de expansión mínima.
-- [x] Seleccionar torres por cobertura y costo.
-- [x] Implementar soldados, convoy y unidades enemigas.
-- [x] Implementar combate y cálculo de peligro.
-- [x] Implementar navegación reactiva.
-- [x] Implementar puentes dinámicos y reconstrucción con ingenieros (punto 8).
-- [x] Implementar transporte terrestre (punto 7).
-- [x] Implementar transporte aéreo y distribución de excedentes (punto 9).
-- [x] Implementar compra con presupuesto, reservas de torres y reloj lógico.
-- [x] Reservar y cobrar el costo de cada operación aérea (punto 9).
-- [x] Implementar condiciones de finalización.
-- [ ] Añadir dos escenarios JSON documentados.
-- [ ] Añadir manual técnico y manual de usuario.
-
-## Inicio rápido
-
-Abrir dos terminales desde la carpeta raíz del proyecto.
-
-### 1. Ejecutar el backend
-
-```powershell
-python -m venv backend\venv
-.\backend\venv\Scripts\python.exe -m pip install -r backend\requirements.txt
-.\backend\venv\Scripts\python.exe -m uvicorn backend.main:app --reload
-```
-
-API: <http://127.0.0.1:8000>
-
-Documentación: <http://127.0.0.1:8000/docs>
-
-### 2. Ejecutar el frontend
-
-```powershell
-cd frontend
-npm ci
-npm run dev
-```
-
-Interfaz: normalmente <http://localhost:5173>
-
-Vite redirige las rutas `/api` al backend en el puerto `8000`.
-
-### Resolver el puerto ocupado
-
-`WinError 10013` significa que otra aplicación impide abrir el socket. Para
-verificar qué proceso utiliza el puerto `8000`:
-
-```powershell
-Get-NetTCPConnection -LocalPort 8000 -State Listen
-```
-
-Si el proceso corresponde a una ejecución anterior de Uvicorn, detenerlo
-por su PID:
-
-```powershell
-Stop-Process -Id <PID> -Force
-```
-
-Después ejecutar una sola vez:
-
-```powershell
-.\backend\venv\Scripts\python.exe -m uvicorn backend.main:app --reload --host 127.0.0.1 --port 8000
-```
-
-No repetir el comando de Uvicorn en varias terminales mientras la aplicación
-ya se encuentre escuchando en el puerto `8000`.
-
-## Comandos de desarrollo
-
-### Frontend
-
-```powershell
-cd frontend
-npm run build
-npm run lint
-npm run preview
-```
-
-### Backend
-
-Desde la raíz:
-
-```powershell
-python -m unittest discover -s backend/tests -p "test_*.py" -v
-```
+Las fuentes de los manuales están en `docs/` (HTML con estilo compartido en
+`docs/manual.css`, generados con `docs/generar-pdf.mjs`).
 
 ## Organización del repositorio
 
 ```text
 Proyecto-grafos/
-├── ProyectoGrafos.pdf
 ├── README.md
-├── scenarios/
-│   ├── ejemplo-minimo.json     # muestra mínima (2 vértices por grafo)
-│   └── ejemplo-completo.json   # escenario real: puentes, helipuertos, ramas en GM, K=4
+├── ProyectoGrafos.pdf          # enunciado
+├── manual-tecnico.pdf
+├── manual-usuario.pdf
+├── docs/                       # fuentes de los manuales y generador de PDF
+├── scenarios/                  # escenarios JSON de ejemplo (mínimo, completo, oleadas)
 ├── backend/
-│   ├── main.py
+│   ├── main.py                 # aplicación FastAPI y registro de rutas
 │   ├── requirements.txt
-│   ├── controllers/
-│   │   ├── error_handler.py
-│   │   ├── graph_controller.py
-│   │   └── scenario_controller.py
-│   ├── domain/                 # Scenario, ScenarioSummary, GraphKind, errores
-│   ├── repository/             # escenario cargado en memoria
-│   ├── schemas/                # un schema por cosa (vertex_ge, edge_gm, graph_ge, scenario...)
-│   ├── service/
-│   │   ├── elevated_graph/
-│   │   │   ├── elevated_graph.py  # fachada ElevatedGraphService (operaciones solo de GE)
-│   │   │   └── funciones/
-│   │   ├── graph/
-│   │   │   ├── graph.py        # fachada GraphService
-│   │   │   └── funciones/      # un archivo por función
-│   │   └── scenario/
-│   │       ├── scenario.py     # fachada ScenarioService
-│   │       └── funciones/      # un archivo por función
-│   ├── core/                   # cada entidad: Common + GE + GM; lógica compleja en funciones/
-│   │   ├── vertice/
-│   │   │   ├── verticeCommon/  # VertexMain
-│   │   │   ├── GE/             # VertexGE, PositionType
-│   │   │   │   └── funciones/  # validate_tower_data
-│   │   │   └── GM/             # VertexGM, MazeVertexRole
-│   │   ├── arista/
-│   │   │   ├── aristaCommon/   # EdgeMain
-│   │   │   ├── GE/             # EdgeGE, ConnectionType, TravelMode
-│   │   │   │   └── funciones/  # validate_bridge_resistance, select_ge_weight (medio → tiempo),
-│   │   │                   # apply_crossing_wear (desgaste de puentes en moto)
-│   │   │   └── GM/             # EdgeGM
-│   │   ├── grafo/
-│   │   │   ├── grafoCommon/    # Graph (solo delega), graph_errors, PathResult
-│   │   │   │   └── funciones/  # add_vertex/edge, BFS, DFS, run_dijkstra (único Dijkstra),
-│   │   │   │                   # shortest_path, follow_previous, find_unique_vertex...
-│   │   │   ├── GE/             # GraphGE (delega en MST y torre/planificacion)
-│   │   │   │   └── funciones/  # find_base
-│   │   │   ├── GM/             # GraphGM
-│   │   │   │   └── funciones/  # find_entry, find_exit, fastest_route
-│   │   │   └── MST/            # SpanningTree, TreeEdge
-│   │   │       └── funciones/  # minimum_spanning_tree (Prim)
-│   │   ├── tropa/              # Soldier, SoldierType, SoldierStats, SoldierStatus,
-│   │   │   │                   # TargetingMode, SOLDIER_CATALOG (estadísticas fijas del punto 5)
-│   │   │   └── funciones/      # can_attack
-│   │   ├── torre/              # Tower (ocupantes + reservas, máx. 3), errores
-│   │   │   ├── funciones/      # admit_soldier, build_towers (torres desde el plan)
-│   │   │   └── planificacion/  # TowerPlan, SelectedTower
-│   │   │       └── funciones/  # select_towers, tower_score, watched_corridors
-│   │   ├── convoy/             # Convoy (formación: una posición y una ruta), ConvoyStatus,
-│   │   │   │                   # EnemyUnit, EnemyType, EnemyStats, ENEMY_CATALOG (punto 6)
-│   │   │   └── funciones/      # build_convoy_units (ids con ceros)
-│   │   ├── presupuesto/        # Budget (disponible y reservado, nunca negativo), errores
-│   │   ├── helicoptero/        # Helicopter, disponibilidad, velocidad, costo y usos
-│   │   ├── vuelo/              # Flight, itinerario, planificación y validación aérea
-│   │   ├── ingeniero/          # Engineer, EngineerStatus (cuadrillas de reparación, solo a pie)
-│   │   ├── reparacion/         # RepairJob, RepairStatus, RepairSettings
-│   │   │   └── funciones/      # choose_repair_site, next_repairable (cola FIFO), missing_engineers
-│   │   ├── traslado/           # Trip (ruta pendiente en una cola; soldados o cuadrillas), TripPurpose,
-│   │   │   │                   # TripStatus, TripStep, TransportRequest, TRANSPORT_CAPACITY, errores
-│   │   │   └── funciones/      # validate_transport_request, find_ground_route, continue_trip
-│   │   ├── simulacion/         # Simulation, LogicalClock (agenda sobre MinHeap), EventKind,
-│   │   │   │                   # ScheduledEvent, SimulationStatus, LogEntry, LogKind, errores
-│   │   │   └── funciones/      # start/advance_simulation, handle_combat_tick, handle_flight_arrival,
-│   │   │                       # handle_troop_arrival, handle_convoy_arrival, handle_time_limit,
-│   │   │                       # recruit_soldier, order_transport, retry_stalled_trips,
-│   │   │                       # schedule_trip_arrival, arrive_* (según el propósito del viaje),
-│   │   │                       # recruit_engineer, on_bridge_destroyed, dispatch_repairs,
-│   │   │                       # start_repair_work, handle_bridge_rebuilt, send_crew_home,
-│   │   │                       # finish_repair_job, order_flight, cancel_active_flights
-│   │   ├── navegacion/         # NavigationDecision
-│   │   │   └── funciones/      # danger_rate D(q), corridor_danger P(e), build_danger_weights w(e),
-│   │   │                       # choose_next_corridor (anti-retroceso), plan_next_move
-│   │   ├── combate/            # AttackEvent, CombatReport
-│   │   │   └── funciones/      # resolve_combat_tick, select_targets, effective_range, is_in_range
-│   │   └── estructurasAux/     # estructuras auxiliares propias
-│   │       ├── heap/           # MinHeap (cola de prioridad)
-│   │       ├── linked_list/    # Node, LinkedList (base de las estructuras FIFO)
-│   │       ├── queue/          # cola FIFO O(1) sobre LinkedList (BFS, rutas, eventos)
-│   │       └── stack/          # pila LIFO (DFS)
-│   ├── utils/                  # funciones reutilizables (validadores numéricos, geometría, tolerancias)
-│   └── tests/
+│   ├── controllers/            # rutas HTTP y traducción de errores (error_handler.py)
+│   ├── service/                # fachadas de casos de uso
+│   │   ├── graph/              # GraphService: consultas y recorridos de GE y GM
+│   │   ├── elevated_graph/     # ElevatedGraphService: operaciones solo de GE (árbol, plan de torres)
+│   │   ├── scenario/           # ScenarioService: carga y validación del escenario
+│   │   └── simulation/         # SimulationService: partida, compras y órdenes
+│   ├── domain/                 # Scenario, ScenarioSummary, GraphKind y errores
+│   ├── repository/             # escenario y simulación en memoria
+│   ├── schemas/                # schemas Pydantic, uno por cosa
+│   ├── core/                   # estructuras de datos y lógica de la simulación
+│   ├── utils/                  # validadores numéricos y de enums, geometría, tolerancias
+│   └── tests/                  # pruebas unittest; support.py reúne los helpers compartidos
 └── frontend/
     └── src/
-        ├── components/
-        │   ├── forms/
-        │   ├── graph/
-        │   └── simulation/     # controles, transporte terrestre y vuelos
-        ├── hooks/
-        ├── pages/
-        ├── services/
-        └── types/
+        ├── pages/              # composición de vistas
+        ├── components/         # forms, graph, simulation, towers, tree, ui, workspaces
+        ├── hooks/              # estado remoto y acciones (useSimulation, useSoldierSelection…)
+        ├── presentation/       # adaptadores puros: escenas, catálogos, formateadores, bitácora
+        ├── services/           # llamadas HTTP y errorMessage
+        └── types/              # contratos que reflejan los schemas del backend
 ```
 
-### Responsabilidades
+### Núcleo (`backend/core/`)
 
-- `controllers/`: recibe peticiones HTTP y transforma respuestas.
-- `service/`: fachadas de casos de uso; cada servicio tiene su carpeta con
-  `funciones/` (un archivo por función) y la fachada solo las llama.
+Cada estructura completa vive en su propia carpeta, con su clase principal,
+sus clases auxiliares y una carpeta `funciones/` con la lógica compleja (la
+clase solo la llama). Las estructuras con variantes se separan en
+`<nombre>Common/`, `GE/` y `GM/`.
+
+```text
+core/
+├── vertice/        verticeCommon/ (VertexMain) · GE/ (VertexGE, PositionType) · GM/ (VertexGM, MazeVertexRole)
+├── arista/         aristaCommon/ (EdgeMain) · GE/ (EdgeGE, ConnectionType, TravelMode) · GM/ (EdgeGM)
+├── grafo/          grafoCommon/ (Graph, PathResult, errores; BFS, DFS, run_dijkstra)
+│                   GE/ (GraphGE) · GM/ (GraphGM, fastest_route) · MST/ (SpanningTree, TreeEdge, minimum_spanning_tree)
+├── tropa/          Soldier, SoldierType, SoldierStats, SoldierStatus, TargetingMode, catálogo y costos
+├── torre/          Tower, TowerSettings, DepartureReservations, errores
+│                   planificacion/ (TowerPlan, SelectedTower, PlanningMode, select_towers)
+├── convoy/         Convoy, ConvoyStatus, EnemyUnit, EnemyType, EnemyStats, ENEMY_CATALOG
+├── oleada/         WaveRules, wave_composition, build_wave_convoy
+├── combate/        AttackEvent, CombatReport, resolve_combat_tick, select_targets, effective_range
+├── navegacion/     NavigationDecision, danger_rate, corridor_danger, build_danger_weights, choose_next_corridor
+├── presupuesto/    Budget, InsufficientBudgetError
+├── movimiento/     Leg (tramo con salida y llegada; lo usan Trip, Convoy y Helicopter)
+├── traslado/       Trip, TripStep, TripPurpose, TripStatus, TransportRequest, TRANSPORT_CAPACITY
+├── ingeniero/      Engineer, EngineerStatus
+├── reparacion/     RepairBoard, RepairJob, RepairStatus, RepairSettings
+├── helicoptero/    Helicopter, HelicopterStatus, Fleet, HelicopterSettings
+├── vuelo/          Flight, FlightPlan, FlightStop, FlightStatus, FLIGHT_CAPACITY
+├── simulacion/     Simulation, SimulationStatus, LogicalClock, EventKind, ScheduledEvent, CombatSchedule,
+│                   IdSequence, SimulationLog, LogEntry, LogKind
+└── estructurasAux/ heap/ (MinHeap) · linked_list/ (Node, LinkedList) · queue/ · stack/ · registry/
+```
+
+### Responsabilidades por capa
+
+- `controllers/`: reciben las peticiones HTTP y transforman las respuestas;
+  `error_handler.py` traduce cada error de dominio a su código HTTP con una tabla.
+- `service/`: cada servicio tiene su carpeta con la fachada `<servicio>.py`
+  (sin lógica) y `funciones/` (un archivo por función).
 - `domain/`: entidades de aplicación (escenario, resumen) y sus errores.
-- `repository/`: guarda el escenario cargado; los servicios lo reciben por constructor.
+- `repository/`: guarda el escenario y la simulación; los servicios lo reciben
+  por constructor.
 - `schemas/`: entradas y respuestas Pydantic, un archivo por cosa. Solo validan
   la forma del JSON; las reglas las aplican las clases del core.
-- `core/`: estructuras de datos propias. `vertice/`, `arista/` y `grafo/` tienen
-  una carpeta común (`verticeCommon`, `aristaCommon`, `grafoCommon`) y una por grafo
-  (`GE`, `GM`) con su clase principal, sus clases auxiliares y su `funciones/`.
-  Cada estructura completa nueva (MST, tropa, torre, convoy, combate, navegacion, presupuesto,
-  traslado, simulacion) tiene su
-  propia carpeta con el mismo patrón; `estructurasAux/` guarda la cola, la pila,
-  el heap y la lista enlazada.
+- `core/`: estructuras de datos propias y lógica de la simulación.
 - `utils/`: funciones reutilizables que no son estructuras de datos.
-- `frontend/src/services/`: contiene las llamadas HTTP.
-- `frontend/src/hooks/`: contiene estado y acciones reutilizables.
-- `frontend/src/components/`: contiene presentación separada por responsabilidad.
+- `frontend/src/`: `services/` hace las llamadas HTTP, `hooks/` mantiene el
+  estado, `presentation/` traduce los datos a modelos de vista y
+  `components/` solo presenta.
 
-## API actual
+## API
 
 | Método | Ruta | Función |
 | --- | --- | --- |
 | `POST` | `/api/scenarios/load` | Valida, construye y guarda un escenario JSON |
 | `GET` | `/api/scenarios/current` | Resumen del escenario cargado |
-| `GET` | `/api/graphs/{ge\|gm}/vertices` | Lista vértices del grafo |
+| `GET` | `/api/graphs/{ge\|gm}/vertices` | Lista los vértices del grafo |
 | `GET` | `/api/graphs/{ge\|gm}/vertices/{vertex_id}` | Consulta un vértice |
-| `GET` | `/api/graphs/{ge\|gm}/vertices/{vertex_id}/neighbors` | Lista vecinos |
-| `GET` | `/api/graphs/{ge\|gm}/edges` | Lista aristas |
-| `GET` | `/api/graphs/{ge\|gm}/traversals/breadth-first?start={id}` | Ejecuta BFS |
-| `GET` | `/api/graphs/{ge\|gm}/traversals/depth-first?start={id}` | Ejecuta DFS |
-| `GET` | `/api/graphs/ge/spanning-tree?mode={foot\|moto}` | Árbol de expansión mínima T_E desde la base (Prim; `foot` por defecto) |
-| `GET` | `/api/graphs/ge/tower-plan` | Selección iterativa de torres: torres elegidas, corredores vigilados, cobertura total y árbol |
-| `POST` | `/api/simulation` | Crea o reinicia el enfrentamiento desde el escenario cargado (torres del plan, convoy del JSON, reloj en 0) |
-| `GET` | `/api/simulation` | Estado actual: tiempo, resultado, presupuesto, convoy, torres, soldados, helicópteros, vuelos, traslados y bitácora (409 si no hay o si cambió el escenario) |
-| `POST` | `/api/simulation/soldiers` | Compra `{soldier_type}` con el presupuesto; el soldado aparece en la base (409 si no alcanza) |
-| `POST` | `/api/simulation/engineers` | Compra un ingeniero (costo `engineer_cost`); aparece en la base y entra a la cola automática de reparación de puentes |
-| `POST` | `/api/simulation/transports` | Traslado terrestre `{origin_id, destination_id, mode, soldier_ids}`: a pie 1 soldado, en moto 1 o 2 (409 con el motivo si falla una comprobación; el estado no cambia) |
-| `POST` | `/api/simulation/flights` | Vuelo `{helicopter_id, origin_id, destination_id, soldier_ids}`: hasta 4 soldados, reserva presupuesto y cupos, distribuye excedentes y regresa a la base |
+| `GET` | `/api/graphs/{ge\|gm}/vertices/{vertex_id}/neighbors` | Lista los vecinos |
+| `GET` | `/api/graphs/{ge\|gm}/edges` | Lista las aristas |
+| `GET` | `/api/graphs/{ge\|gm}/traversals/breadth-first?start={id}` | BFS |
+| `GET` | `/api/graphs/{ge\|gm}/traversals/depth-first?start={id}` | DFS |
+| `GET` | `/api/graphs/ge/spanning-tree?mode={foot\|moto}` | Árbol de expansión mínima desde la base (`foot` por defecto) |
+| `GET` | `/api/graphs/ge/tower-plan` | Torres sugeridas, corredores vigilados, cobertura y árbol |
+| `POST` | `/api/simulation` | Crea o reinicia la partida desde el escenario cargado |
+| `GET` | `/api/simulation` | Estado de la partida: tiempo, resultado, presupuesto, convoy, torres, soldados, traslados, helicópteros, vuelos, puentes y bitácora |
+| `POST` | `/api/simulation/towers` | Construye una torre en `{vertex_id}` |
+| `POST` | `/api/simulation/soldiers` | Compra un soldado `{soldier_type}` |
+| `POST` | `/api/simulation/engineers` | Compra un ingeniero |
+| `POST` | `/api/simulation/helicopters` | Compra un helicóptero |
+| `POST` | `/api/simulation/transports` | Traslado terrestre `{origin_id, destination_id, mode, soldier_ids}` |
+| `POST` | `/api/simulation/flights` | Vuelo `{helicopter_id, origin_id, destination_id, soldier_ids}` |
 | `POST` | `/api/simulation/start` | Inicia el reloj lógico |
-| `POST` | `/api/simulation/advance` | Avanza `{seconds}` segundos lógicos (0 < s ≤ 60) y devuelve lo ocurrido en `new_log` |
+| `POST` | `/api/simulation/advance` | Avanza `{seconds}` segundos lógicos (0 < s ≤ 60); devuelve lo ocurrido en `new_log` |
 
-Los grafos se construyen al cargar el escenario (ya no se crean vértices ni
-aristas a mano). El escenario se conserva en memoria y se pierde al reiniciar
-el backend; sin escenario cargado, las consultas de grafos responden 409.
+Las compras y órdenes también devuelven en `new_log` las entradas de bitácora
+que produjeron. La documentación interactiva está en `/docs` del backend.
 
-## Formato inicial de escenario
+**Códigos de error.** El cuerpo trae el motivo en `detail` y un rechazo nunca
+cambia el estado.
 
-El usuario selecciona el archivo desde la interfaz. El JSON no usa rutas fijas
-en el servidor. Hay dos ejemplos:
+| Código | Causa |
+| --- | --- |
+| `404` | Vértice inexistente |
+| `422` | JSON inválido, por forma (Pydantic) o por reglas del dominio |
+| `409` | Operación no permitida en el estado actual: sin escenario o sin partida, partida terminada, presupuesto insuficiente, capacidad de torre, posición de torre inválida, límite de helicópteros, traslado o vuelo rechazado |
 
-- [scenarios/ejemplo-minimo.json](./scenarios/ejemplo-minimo.json): muestra mínima
-  del formato, con un vértice y una arista de cada tipo esencial.
-- [scenarios/ejemplo-completo.json](./scenarios/ejemplo-completo.json): escenario
-  real con 15 posiciones y 20 conexiones en GE (puentes, uno ya desgastado;
-  caminos solo a pie o solo en moto; dos helipuertos; un candidato aislado fuera
-  del árbol) y 13 intersecciones con 18 corredores en GM (rama inferior rápida,
-  rama superior y atajos). Con K = 4 la selección muestra un empate de S(p)
-  resuelto por menor D_T y deja corredores sin vigilar.
+## Formato del escenario JSON
 
-Cada JSON de `scenarios/` se carga en `backend/tests/test_scenario_files.py`,
+La forma la validan los schemas de `backend/schemas/` (todos con
+`extra="forbid"`: un campo desconocido es un error) y las reglas del dominio
+las aplican las clases del core al construir los grafos. Cualquier fallo
+responde **422** con el elemento que lo causó (por ejemplo `GE edge e06: ...`).
+Cada archivo de `scenarios/` se carga en `backend/tests/test_scenario_files.py`,
 así que un escenario roto hace fallar la suite.
 
-Campos principales:
+**Raíz**
 
-- `name`: nombre del escenario.
-- `ge.vertices`: posiciones humanas. Los `tower_candidate` llevan
-  `surveillance_radius` (R_V, obligatorio) y `height` (z, opcional, 0 por defecto).
-- `ge.edges`: caminos o puentes elevados.
-- `gm.vertices`: intersecciones del laberinto.
-- `gm.edges`: corredores del laberinto.
-- `base_id`: identificador único de la base GE.
-- `entry_id`: identificador único de entrada GM.
-- `exit_id`: identificador único de salida GM.
-- `parameters`: límites, costos de unidades y operaciones, peligro, presupuesto y tiempo.
-- `parameters.infantry_cost`, `parameters.sniper_cost`, `parameters.artillery_cost`: precio por especialidad (entero >= 0).
-- `parameters.engineer_cost`: precio por ingeniero (entero >= 0).
-- `parameters.helicopter_count`: máximo de helicópteros comprables (entero > 0).
-- `parameters.helicopter_speed`: velocidad en unidades de coordenadas por segundo (> 0).
-- `parameters.helicopter_purchase_cost`: precio por helicóptero (entero >= 0).
-- `parameters.helicopter_cost`: costo fijo entero por operación (>= 0).
-- `parameters.helicopter_max_uses`: usos máximos por helicóptero (entero > 0).
-- `convoy`: cantidades iniciales de tanques, camiones y robots.
+| Campo | Tipo | Obligatorio | Regla |
+| --- | --- | --- | --- |
+| `name` | texto | sí | al menos 1 carácter |
+| `ge` | objeto `{vertices, edges}` | sí | grafo elevado |
+| `gm` | objeto `{vertices, edges}` | sí | laberinto |
+| `base_id` | texto | sí | el vértice `base` de GE |
+| `entry_id` | texto | sí | el vértice `entry` de GM |
+| `exit_id` | texto | sí | el vértice `exit` de GM |
+| `parameters` | objeto | no | si falta, todos los valores por defecto |
 
-### Transporte aéreo (punto 9)
+**`ge.vertices[]`**
 
-- Se recogen de 1 a 4 soldados presentes en cualquier posición GE. La recogida queda bloqueada para otros traslados mientras el helicóptero se aproxima.
-- La simulación inicia sin helicópteros. Se compran desde «Comprar unidades» hasta el límite configurado; la compra y el costo por vuelo son cargos independientes.
-- Cada operación reserva el costo y los cupos de todas las torres asignadas al autorizarse. El costo se compromete al completar el vuelo o si la simulación termina antes.
-- El helicóptero parte de la base, se desplaza vacío hasta la recogida y calcula cada tramo como distancia euclidiana / velocidad constante.
-- En la torre elegida inicialmente descarga los soldados con cupo reservado. Los excedentes se asignan por cercanía desde la parada anterior; los empates se resuelven por identificador.
-- Los soldados que no caben regresan a la base en la misma operación. Todos los tramos consumen un único uso.
-- Autorizar el vuelo no inicia el reloj: si la simulación está en preparación, pulsa **Reproducir** para ver el despliegue. El marcador celeste del helicóptero muestra el número de vuelo y sus pasajeros; la duración visible depende de la velocidad configurada.
-- Al terminar la simulación, los pasajeros ya recogidos regresan a la base, se liberan las reservas pendientes y el uso queda consumido. Si el helicóptero todavía iba vacío hacia la recogida, los soldados permanecen en su posición de origen.
+| Campo | Tipo | Obligatorio | Regla |
+| --- | --- | --- | --- |
+| `id` | texto | sí | no vacío, único en GE |
+| `x`, `y` | número | sí | positivos y finitos |
+| `position_type` | `base` \| `tower_candidate` \| `transit` \| `heliport` | sí | exactamente una `base` |
+| `surveillance_radius` | número | solo en `tower_candidate` | R_V > 0; prohibido en otros tipos |
+| `height` | número | no (solo `tower_candidate`) | z ≥ 0, 0 por defecto |
 
-Invariantes validadas actualmente:
+**`ge.edges[]`** (no dirigidas)
 
-- Identificadores únicos dentro de cada grafo.
-- GE tiene exactamente una base.
-- GM tiene exactamente una entrada y una salida distintas.
-- Las aristas apuntan a vértices existentes.
-- Las aristas no forman bucles de un vértice consigo mismo.
-- Las coordenadas GE son positivas y finitas.
-- Las coordenadas GM son finitas.
-- Los puentes requieren resistencia máxima.
-- Los caminos no pueden contener resistencia.
-- Al menos un medio de transporte debe existir en cada arista GE.
-- GM contiene una ruta entre entrada y salida.
+| Campo | Tipo | Obligatorio | Regla |
+| --- | --- | --- | --- |
+| `id` | texto | sí | no vacío, único en GE |
+| `v1`, `v2` | texto | sí | vértices existentes y distintos |
+| `connection_type` | `path` \| `bridge` | sí | — |
+| `foot_time`, `moto_time` | número o `null` | al menos uno | > 0; `null` = ese medio no puede usarla |
+| `max_resistance` | entero | solo en `bridge` | > 0; prohibido en `path` |
+| `current_resistance` | entero | no | 0 < actual ≤ máxima; por defecto la máxima |
+| `enabled` | booleano | no | `true` por defecto |
+
+**`gm.vertices[]`** y **`gm.edges[]`**
+
+| Campo | Tipo | Obligatorio | Regla |
+| --- | --- | --- | --- |
+| `vertices[].id` | texto | sí | no vacío, único en GM |
+| `vertices[].x`, `vertices[].y` | número | sí | finitos |
+| `vertices[].role` | `normal` \| `entry` \| `exit` | no (`normal`) | exactamente una `entry` y una `exit` distintas |
+| `edges[].id` | texto | sí | no vacío, único en GM |
+| `edges[].v1`, `edges[].v2` | texto | sí | vértices existentes y distintos |
+| `edges[].length` | número | sí | l(e) > 0 |
+| `edges[].speed` | número | sí | v(e) > 0; tiempo t(e) = l(e) / v(e) |
+
+**`parameters`** (los valores por defecto viven solo en `backend/schemas/parameters_schema.py`)
+
+| Campo | Tipo | Por defecto | Regla |
+| --- | --- | --- | --- |
+| `tower_limit` | entero | 3 | K > 0, máximo de torres construibles |
+| `tower_cost` | entero | 200 | ≥ 0, precio de cada torre |
+| `reference_time` | número | 1 | D0 > 0 |
+| `danger_alpha` | número | 0 | α ≥ 0, peso del peligro en la ruta del convoy |
+| `height_beta` | número | 0 | β ≥ 0, aumento del alcance por altura |
+| `initial_budget` | entero | 0 | ≥ 0 |
+| `infantry_cost`, `sniper_cost`, `artillery_cost` | entero | 100, 300, 500 | ≥ 0 |
+| `engineer_cost` | entero | 100 | ≥ 0 |
+| `bridge_rebuild_time` | número | 10 | ≥ 0 segundos de trabajo |
+| `bridge_rebuild_people` | entero | 2 | N > 0 ingenieros por reparación |
+| `helicopter_count` | entero | 1 | > 0 helicópteros comprables |
+| `helicopter_speed` | número | 10 | > 0 unidades por segundo |
+| `helicopter_purchase_cost` | entero | 100 | ≥ 0 |
+| `helicopter_cost` | entero | 100 | ≥ 0 por operación de vuelo |
+| `helicopter_max_uses` | entero | 3 | > 0 operaciones por helicóptero |
+| `time_limit` | número | 300 | > 0 segundos de resistencia |
+| `combat_interval` | número | 0,1 | > 0 segundos entre actualizaciones de combate |
+| `wave_initial_robots` | entero | 5 | > 0 robots de la oleada 1 |
+| `wave_robot_increment` | entero | 5 | ≥ 0 robots extra por oleada |
+| `wave_truck_every`, `wave_truck_count` | entero | 2, 2 | cada `every` > 0 oleadas se suman `count` ≥ 0 camiones |
+| `wave_tank_every`, `wave_tank_count` | entero | 3, 2 | cada `every` > 0 oleadas se suman `count` ≥ 0 tanques |
+
+La oleada n trae `wave_initial_robots + wave_robot_increment·(n−1)` robots,
+`wave_truck_count·⌊n / wave_truck_every⌋` camiones y
+`wave_tank_count·⌊n / wave_tank_every⌋` tanques.
+
+**Orden de validación:** forma del JSON (Pydantic) → construcción de GE
+(vértices, aristas, una base) → construcción de GM (vértices, corredores,
+entrada, salida y ruta entre ellas) → referencias `base_id`, `entry_id` y
+`exit_id`. El primer error corta la carga y se conserva el escenario anterior.
+
+**Invariantes:**
+
+- Identificadores no vacíos y únicos dentro de cada grafo (vértices y aristas).
+- GE tiene exactamente una base; GM exactamente una entrada y una salida distintas.
+- `base_id`, `entry_id` y `exit_id` apuntan a esos vértices.
+- Las aristas unen vértices existentes y no forman bucles.
+- Coordenadas GE positivas y finitas; coordenadas GM finitas.
+- Cada arista GE permite al menos un medio; tiempos, longitudes y velocidades son positivos.
+- Los puentes requieren `max_resistance`; los caminos no admiten resistencia;
+  la resistencia actual no supera la máxima.
+- Solo los candidatos a torre llevan `surveillance_radius` (obligatorio) y `height`.
+- GM contiene una ruta entre la entrada y la salida.
 
 ## Convenciones para continuar
+
+Las reglas completas están en `CLAUDE.md`: arquitectura limpia y SOLID, una
+responsabilidad por clase, fachadas con `funciones/`, un schema por cosa,
+toda clase y función documentada y sin código duplicado.
 
 ### Backend
 
@@ -352,47 +264,15 @@ Invariantes validadas actualmente:
    compleja va en la `funciones/` de esa misma carpeta y la clase solo la llama.
 3. Coordinar el caso de uso en `backend/service/<servicio>/funciones/` y
    exponerlo desde la fachada `backend/service/<servicio>/<servicio>.py`.
-4. Exponer rutas pequeñas en `backend/controllers/`.
-5. Registrar la ruta en `backend/main.py`.
+4. Exponer rutas pequeñas en `backend/controllers/` y registrarlas en `backend/main.py`.
+5. Mapear los errores nuevos en `backend/controllers/error_handler.py`.
 6. Añadir pruebas en `backend/tests/`.
 
 ### Frontend
 
 1. Añadir contratos TypeScript en `frontend/src/types/`.
 2. Añadir llamadas HTTP en `frontend/src/services/`.
-3. Mantener estado compartido en `frontend/src/hooks/`.
-4. Crear componentes pequeños en `frontend/src/components/`.
-5. Usar páginas solamente para composición de vistas.
-
-## Registro de cambios
-
-Al completar una fase, actualizar esta sección con:
-
-1. Fecha o número de fase.
-2. Archivos añadidos o modificados.
-3. Funcionalidad agregada.
-4. Comandos utilizados para verificarla.
-
-Ejemplo:
-
-```text
-Fase 1 - Carga de escenarios
-- Añadido: backend/schemas/scenario_schemas.py
-- Añadido: backend/domain/scenario.py
-- Añadido: backend/service/scenario.py
-- Añadido: backend/controllers/scenario_controller.py
-- Añadido: frontend/src/components/forms/ScenarioLoader.tsx
-- Verificado: python -m unittest discover -s backend/tests -p "test_*.py" -v
-- Verificado: npm run build
-- Verificado: npm run lint
-```
-
-### Fase 9 - Transporte aéreo y distribución
-
-- Añadido: `backend/core/helicoptero/`, `backend/core/vuelo/` y sus validadores y planificador.
-- Añadido: eventos de llegada, cancelación segura al finalizar y ruta `POST /api/simulation/flights`.
-- Añadido: parámetros configurables de flota en ambos escenarios de ejemplo.
-- Añadido: estado de helicópteros y vuelos en la API, formulario aéreo y marcador animado en el plano.
-- Verificado: `python -m unittest backend.tests.test_flights -v`.
-- Verificado: `python -m unittest discover -s backend/tests -p "test_*.py" -v`.
-- Verificado: `npm run build` y `npm run lint` desde `frontend/`.
+3. Mantener el estado compartido en `frontend/src/hooks/`.
+4. Traducir datos a modelos de vista en `frontend/src/presentation/`.
+5. Crear componentes pequeños en `frontend/src/components/`.
+6. Usar las páginas solo para componer vistas.

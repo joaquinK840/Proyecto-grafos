@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState } from "react";
+import { errorMessage } from "../services/errorMessage";
 
 /**
  * Load a remote resource and keep it in sync with its loader.
@@ -39,7 +40,7 @@ export function useAsyncResource<T>(load: (() => Promise<T>) | null) {
       .catch((cause: unknown) => {
         if (isCurrent) {
           setData(null);
-          setError(cause instanceof Error ? cause.message : "No se pudo cargar la información.");
+          setError(errorMessage(cause, "No se pudo cargar la información."));
         }
       })
       .finally(() => {

@@ -3,9 +3,40 @@ import { Activity, GitBranch, RefreshCw } from "lucide-react";
 interface AppHeaderProps {
   isLoading: boolean;
   onRefresh: () => void;
+  /**
+   * One short row (smaller mark and title, no tagline): used by the
+   * simulation view so the plane gets the screen height.
+   */
+  compact?: boolean;
 }
 
-export function AppHeader({ isLoading, onRefresh }: AppHeaderProps) {
+/**
+ * Page header: project mark and title, system status and the button that
+ * reloads the scenario summary from the server.
+ *
+ * @param props.isLoading Whether a reload is in progress (spins the icon).
+ * @param props.onRefresh Reload the scenario summary.
+ * @param props.compact Draw the short one-row version.
+ */
+export function AppHeader({ isLoading, onRefresh, compact = false }: AppHeaderProps) {
+  if (compact) {
+    return (
+      <header className="flex items-center justify-between gap-4 border-b border-slate-800/80 pb-3">
+        <div className="flex items-center gap-3">
+          <div className="brand-mark is-compact">
+            <GitBranch size={18} strokeWidth={2} />
+          </div>
+          <h1 className="text-lg font-bold tracking-tight text-white">Centro de operaciones</h1>
+          <span className="hidden text-xs text-slate-400 sm:inline">Defensa del corredor · Grafos GE y GM</span>
+        </div>
+        <button type="button" onClick={onRefresh} disabled={isLoading} className="button-secondary">
+          <RefreshCw size={15} className={isLoading ? "animate-spin" : ""} />
+          Actualizar
+        </button>
+      </header>
+    );
+  }
+
   return (
     <header className="flex flex-col gap-5 border-b border-slate-800/80 pb-6 lg:flex-row lg:items-end lg:justify-between">
       <div className="flex items-center gap-4">

@@ -26,15 +26,15 @@ def start_repair_work(simulation, job, time: float) -> None:
         (carrying the job id) is scheduled at time + rebuild_time. The
         engineers stay REPAIRING at the site meanwhile. O(log n).
     """
-    rebuild_at = time + simulation.get_repair_settings().rebuild_time
+    rebuild_at = time + simulation.get_repairs().get_settings().rebuild_time
     for engineer in job.get_engineers():
         engineer.start_repair(job.get_site().get_id())
     job.start_work(rebuild_at)
     simulation.get_clock().schedule(ScheduledEvent(rebuild_at, EventKind.BRIDGE_REBUILT, job.get_id()))
-    simulation.record(LogEntry(time, LogKind.REPAIR_STARTED, {
+    simulation.get_log().record(LogEntry(time, LogKind.REPAIR_STARTED, {
         "job_id": job.get_id(),
         "bridge_id": job.get_bridge().get_id(),
         "site": job.get_site().get_id(),
-        "engineer_ids": [engineer.get_id() for engineer in job.get_engineers()],
+        "engineer_ids": job.get_engineer_ids(),
         "rebuild_at": rebuild_at,
     }))

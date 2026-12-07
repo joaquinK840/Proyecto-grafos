@@ -1,5 +1,3 @@
-import json
-import pathlib
 import unittest
 
 from backend.core.arista.GE.funciones.apply_crossing_wear import apply_crossing_wear
@@ -12,14 +10,15 @@ from backend.core.traslado.trip_status import TripStatus
 from backend.core.tropa.soldier_status import SoldierStatus
 from backend.core.tropa.soldier_type import SoldierType
 from backend.repository.scenario_repository import ScenarioRepository
-from backend.repository.simulation_repository import SimulationRepository
-from backend.schemas.scenario_schema import ScenarioPayload
 from backend.schemas.simulation_state_schema import SimulationStateResponse
-from backend.service.scenario.scenario import ScenarioService
 from backend.service.simulation.simulation import SimulationService
+from backend.tests.support import (build_towers, create_with_towers, find_edge, fund_towers, kinds_of,
+                                   read_scenario, simulation_service)
 
-SCENARIOS_DIR = pathlib.Path(__file__).resolve().parents[2] / "scenarios"
 FOOT, MOTO = TravelMode.FOOT, TravelMode.MOTO
+# Soldiers only travel to built towers: besides the plan (T1, T3, T2, T4) the
+# bridge tests need T6 (behind the bridge e16) and T7 (behind T6).
+BRIDGE_TOWERS = ("T1", "T3", "T2", "T4", "T6", "T7")
 
 
 def slow_convoy_service(scenarios: ScenarioRepository = None) -> SimulationService:
@@ -27,24 +26,19 @@ def slow_convoy_service(scenarios: ScenarioRepository = None) -> SimulationServi
 
     GE (bridges, times, base) is untouched; the convoy only needs to stay
     far from the exit so the games below are not ended by a defeat at 22.5 s.
-    Parameters: rebuild time 20 s, crews of 2, engineers cost 100, budget 1500.
+    Parameters: rebuild time 20 s, crews of 2, engineers cost 100, K = 6; the
+    budget pays the 6 towers of ``BRIDGE_TOWERS`` and keeps 1500 free.
 
     Receives:
         scenarios: repository to load into (a new one by default).
     Returns:
         SimulationService: service over that repository.
     """
-    data = json.loads((SCENARIOS_DIR / "ejemplo-completo.json").read_text(encoding="utf-8"))
+    data = read_scenario()
     for corridor in data["gm"]["edges"]:
         corridor["speed"] /= 100
-    scenarios = scenarios or ScenarioRepository()
-    ScenarioService(scenarios).load(ScenarioPayload.model_validate(data))
-    return SimulationService(scenarios, SimulationRepository())
-
-
-def kinds_of(entries) -> list:
-    """Return the kinds of some log entries."""
-    return [entry.kind for entry in entries]
+    data["parameters"]["tower_limit"] = len(BRIDGE_TOWERS)
+    return simulation_service(fund_towers(data), scenarios)
 
 
 class BridgeTestCase(unittest.TestCase):
@@ -52,11 +46,11 @@ class BridgeTestCase(unittest.TestCase):
 
     def setUp(self):
         self.service = slow_convoy_service()
-        self.simulation = self.service.create()
+        self.simulation = build_towers(self.service.create(), BRIDGE_TOWERS)
 
     def edge(self, edge_id: str):
         """Return a GE edge of this confrontation by id."""
-        return next(e for e in self.simulation.get_elevated().get_edges() if e.get_id() == edge_id)
+        return find_edge(self.simulation.get_elevated(), edge_id)
 
     def destroy(self, edge_id: str):
         """Wear a bridge down to zero and react as if it had just fallen."""
@@ -100,18 +94,23 @@ class WearTests(BridgeTestCase):
 
     def test_crossings_already_started_finish_and_only_the_fall_is_recorded(self):
         ids = self.soldiers(4)
+        # T6 holds 3 soldiers, so the last one goes on to T7; without e18 and
+        # e20 its only motorcycle route also crosses e16 (then T6-T7, 13 -> 18 s).
+        self.edge("e18").disable()
+        self.edge("e20").disable()
         # Three motorcycles cross e16 (T3-T6, resistance 2) together: 10 -> 13 s.
         self.simulation.order_transport("B", "T6", MOTO, ids[:2])  # two riders, one wear
         self.simulation.order_transport("B", "T6", MOTO, [ids[2]])
-        self.simulation.order_transport("B", "T6", MOTO, [ids[3]])
+        self.simulation.order_transport("B", "T7", MOTO, [ids[3]])
         self.simulation.start()
         self.simulation.advance(13)
         self.assertTrue(self.edge("e16").is_destroyed())
         self.assertEqual(len(self.entries(LogKind.BRIDGE_DESTROYED)), 1)
         self.assertEqual(self.entries(LogKind.BRIDGE_DESTROYED)[0].data["trip_id"], "trip-02")
-        statuses = {self.simulation.get_soldier_registry()[i].get_location_id() for i in ids}
-        self.assertEqual(statuses, {"T6"})  # every crossing finished
-        self.assertEqual(self.simulation.get_queued_bridges(), [self.edge("e16")])
+        self.simulation.advance(5)
+        places = [self.simulation.get_soldiers().find(i).get_location_id() for i in ids]
+        self.assertEqual(places, ["T6", "T6", "T6", "T7"])  # every crossing finished
+        self.assertEqual(self.simulation.get_repairs().queued_bridges(), [self.edge("e16")])
 
     def test_destroyed_bridge_leaves_the_searches(self):
         [soldier] = self.soldiers(1)
@@ -133,9 +132,9 @@ class RepairTests(BridgeTestCase):
         self.simulation.recruit_engineer()  # exactly the last 100
         with self.assertRaises(InsufficientBudgetError):
             self.simulation.recruit_engineer()
-        self.assertEqual((len(self.simulation.get_engineers()), self.simulation.get_budget().get_available()),
+        self.assertEqual((len(self.simulation.get_repairs().get_engineers().all()), self.simulation.get_budget().get_available()),
                          (15, 0))
-        self.assertEqual(self.simulation.get_engineers()[-1].get_id(), "engineer-15")  # no id wasted
+        self.assertEqual(self.simulation.get_repairs().get_engineers().all()[-1].get_id(), "engineer-15")  # no id wasted
 
     def test_waits_for_the_missing_engineers_then_repairs_and_returns(self):
         self.simulation.start()
@@ -155,7 +154,7 @@ class RepairTests(BridgeTestCase):
         self.simulation.advance(22)  # work starts on arrival
         [started] = self.entries(LogKind.REPAIR_STARTED)
         self.assertEqual(started.data["rebuild_at"], 42)  # + 20 s of work
-        self.assertTrue(all(e.get_status() is EngineerStatus.REPAIRING for e in self.simulation.get_engineers()))
+        self.assertTrue(all(e.get_status() is EngineerStatus.REPAIRING for e in self.simulation.get_repairs().get_engineers().all()))
         bridge = SimulationStateResponse.from_entity(self.simulation).bridges
         e16 = next(b for b in bridge if b.id == "e16")
         self.assertEqual((e16.repair_status, e16.rebuild_at, e16.queue_position), ("repairing", 42, None))
@@ -165,20 +164,20 @@ class RepairTests(BridgeTestCase):
         self.assertTrue(self.edge("e16").is_available())
         self.simulation.advance(22)  # walk back T3 -> B
         self.assertEqual(kinds_of(self.simulation.get_log())[-1], LogKind.ENGINEERS_RETURNED)
-        self.assertTrue(all(e.is_available() for e in self.simulation.get_engineers()))
-        self.assertEqual(self.simulation.get_jobs(), [])
+        self.assertTrue(all(e.is_available() for e in self.simulation.get_repairs().get_engineers().all()))
+        self.assertEqual(self.simulation.get_repairs().get_jobs().all(), [])
 
     def test_queue_is_first_in_first_out(self):
         self.destroy("e08")  # P3-T4, falls first
         self.destroy("e16")
         self.simulation.recruit_engineer()
         self.simulation.recruit_engineer()
-        self.assertEqual([job.get_bridge().get_id() for job in self.simulation.get_jobs()], ["e08"])
-        self.assertEqual(self.simulation.get_queued_bridges(), [self.edge("e16")])
+        self.assertEqual([job.get_bridge().get_id() for job in self.simulation.get_repairs().get_jobs().all()], ["e08"])
+        self.assertEqual(self.simulation.get_repairs().queued_bridges(), [self.edge("e16")])
         self.simulation.start()
         # e08: walk to P3 25 s + 20 s of work + walk back 25 s = 70 s.
         self.simulation.advance(70)
-        self.assertEqual([job.get_bridge().get_id() for job in self.simulation.get_jobs()], ["e16"])
+        self.assertEqual([job.get_bridge().get_id() for job in self.simulation.get_repairs().get_jobs().all()], ["e16"])
         dispatched = self.entries(LogKind.REPAIR_DISPATCHED)
         self.assertEqual([(e.time, e.data["bridge_id"]) for e in dispatched], [(0, "e08"), (70, "e16")])
 
@@ -189,8 +188,8 @@ class RepairTests(BridgeTestCase):
         self.destroy("e16")
         self.simulation.recruit_engineer()
         self.simulation.recruit_engineer()
-        self.assertEqual([job.get_bridge().get_id() for job in self.simulation.get_jobs()], ["e16"])
-        self.assertEqual(self.simulation.get_queued_bridges(), [self.edge("e20")])
+        self.assertEqual([job.get_bridge().get_id() for job in self.simulation.get_repairs().get_jobs().all()], ["e16"])
+        self.assertEqual(self.simulation.get_repairs().queued_bridges(), [self.edge("e20")])
 
     def test_rebuild_restores_the_maximum_resistance(self):
         self.assertEqual(self.edge("e20").get_current_resistance(), 2)  # starts below its max 3
@@ -217,9 +216,9 @@ class RepairTests(BridgeTestCase):
         resumed = self.entries(LogKind.TRANSPORT_RESUMED)
         self.assertEqual([(e.time, e.data["trip_id"]) for e in resumed], [(43, trip.get_id())])
         self.simulation.advance(25)  # P1-P2 9 + P2-T3 7 + T3-T6 9
-        self.assertEqual((self.simulation.get_soldier_registry()[soldier].get_status(),
-                          self.simulation.get_soldier_registry()[soldier].get_location_id()),
-                         (SoldierStatus.AT_POSITION, "T6"))
+        self.assertEqual((self.simulation.get_soldiers().find(soldier).get_status(),
+                          self.simulation.get_soldiers().find(soldier).get_location_id()),
+                         (SoldierStatus.IN_TOWER, "T6"))
 
 
 class IsolationTests(unittest.TestCase):
@@ -236,7 +235,7 @@ class IsolationTests(unittest.TestCase):
         played.wear_down()
         original = next(e for e in scenario_ge.get_edges() if e.get_id() == "e16")
         self.assertEqual(original.get_current_resistance(), 2)
-        restarted = service.create()
+        restarted = create_with_towers(service)
         fresh = next(e for e in restarted.get_elevated().get_edges() if e.get_id() == "e16")
         self.assertEqual(fresh.get_current_resistance(), 2)
         # The towers stand on the vertices of the game copy.

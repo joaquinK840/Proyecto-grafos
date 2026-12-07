@@ -1,35 +1,38 @@
 import { useState } from "react";
 import { Plane } from "lucide-react";
-import { formatSeconds } from "../../presentation/formatters";
-import { formatSoldierCount, formatSoldierName } from "../../presentation/soldierCatalog";
-import { HELICOPTER_SPRITE, SOLDIER_SPRITES } from "../../presentation/unitSprites";
+import { useSoldierSelection } from "../../hooks/useSoldierSelection";
+import { HELICOPTER_CAPACITY } from "../../presentation/flightStatus";
 import type { FlightOrder } from "../../services/simulationApi";
-import type { FlightState, SimulationState } from "../../types/simulation";
+import type { SimulationState } from "../../types/simulation";
 import { Panel } from "../ui/Panel";
-import { UnitSprite } from "../ui/UnitSprite";
+import { FlightList } from "./FlightList";
+import { OriginSelect } from "./OriginSelect";
+import { SoldierPicker } from "./SoldierPicker";
 
 interface FlightOrderPanelProps {
   state: SimulationState;
+  /** False once the confrontation ended. */
   enabled: boolean;
+  /** Send the order; resolves to true when the backend accepted it. */
   onOrder: (order: FlightOrder) => Promise<boolean>;
 }
 
-/** Orders helicopter flights and summarizes active passenger distribution. */
+/**
+ * Helicopter flight orders (point 9) and the list of active operations.
+ *
+ * The user picks the pickup position, up to 4 soldiers waiting there, the
+ * destination tower and an available helicopter. The backend computes the
+ * distribution of the surplus over other towers and answers with the
+ * reason when it rejects the order. The origin and soldier choice is shared
+ * with the ground form (``useSoldierSelection``).
+ *
+ * @param props.state Current confrontation (soldiers, towers, helicopters and flights).
+ * @param props.enabled Whether orders are still allowed.
+ * @param props.onOrder Send an order.
+ */
 export function FlightOrderPanel({ state, enabled, onOrder }: FlightOrderPanelProps) {
-  const availableSoldiers = state.soldiers.filter(
-    (soldier) => soldier.location_id !== null && !soldier.trip_id && !soldier.flight_id,
-  );
-  const origins = [...new Set(availableSoldiers.map((soldier) => soldier.location_id as string))]
-    .sort((first, second) =>
-      first === state.base_id ? -1 : second === state.base_id ? 1 : first.localeCompare(second),
-    );
-  const [originId, setOriginId] = useState("");
-  const origin = origins.includes(originId) ? originId : (origins[0] ?? "");
-  const soldiersAtOrigin = availableSoldiers.filter((soldier) => soldier.location_id === origin);
-  const [selectedSoldierIds, setSelectedSoldierIds] = useState<string[]>([]);
-  const chosen = selectedSoldierIds
-    .filter((id) => soldiersAtOrigin.some((soldier) => soldier.id === id))
-    .slice(0, 4);
+  const selection = useSoldierSelection(state, HELICOPTER_CAPACITY);
+  const { originId, chosen } = selection;
 
   const availableHelicopters = state.helicopters.filter(
     (helicopter) => helicopter.status === "available" && helicopter.uses_remaining > 0,
@@ -46,25 +49,15 @@ export function FlightOrderPanel({ state, enabled, onOrder }: FlightOrderPanelPr
   const destinationId = towers.some((tower) => tower.id === destinationChoice)
     ? destinationChoice
     : (towers[0]?.id ?? "");
-  const soldierNames = new Map(
-    state.soldiers.map((soldier) => [
-      soldier.id,
-      formatSoldierName(soldier.type, soldier.id),
-    ]),
-  );
   const [sending, setSending] = useState(false);
 
+  /** Send the order (once at a time) and clear the soldier selection when accepted. */
   async function submit() {
-    if (!helicopterId || !origin || !destinationId || chosen.length === 0) return;
+    if (!helicopterId || !originId || !destinationId || chosen.length === 0) return;
     setSending(true);
     try {
-      const accepted = await onOrder({
-        helicopterId,
-        originId: origin,
-        destinationId,
-        soldierIds: chosen,
-      });
-      if (accepted) setSelectedSoldierIds([]);
+      const accepted = await onOrder({ helicopterId, originId, destinationId, soldierIds: chosen });
+      if (accepted) selection.clear();
     } finally {
       setSending(false);
     }
@@ -75,28 +68,19 @@ export function FlightOrderPanel({ state, enabled, onOrder }: FlightOrderPanelPr
       title="Transporte aéreo"
       description="Autoriza hasta 4 soldados. El helicóptero vuela vacío a recogerlos, distribuye excedentes y regresa; pulsa Reproducir para ver el movimiento."
     >
-      {origins.length === 0 ? (
+      {selection.origins.length === 0 ? (
         <p className="text-sm text-slate-400">No hay soldados disponibles para recoger.</p>
       ) : (
         <div className="space-y-3">
           <div className="grid gap-2 sm:grid-cols-3">
-            <label className="text-xs text-slate-400">
-              Recogida
-              <select
-                className="field-control mt-1 text-sm"
-                value={origin}
-                onChange={(event) => setOriginId(event.target.value)}
-                disabled={!enabled}
-              >
-                {origins.map((id) => (
-                  <option key={id} value={id}>
-                    {id} · {formatSoldierCount(
-                      availableSoldiers.filter((soldier) => soldier.location_id === id).length,
-                    )}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <OriginSelect
+              label="Recogida"
+              origins={selection.origins}
+              value={originId}
+              countAt={selection.countAt}
+              onChange={selection.setOriginId}
+              disabled={!enabled}
+            />
             <label className="text-xs text-slate-400">
               Torre de destino
               <select
@@ -138,7 +122,9 @@ export function FlightOrderPanel({ state, enabled, onOrder }: FlightOrderPanelPr
                 ? `${helicopter.speed} u/s · costo ${helicopter.cost} · ${helicopter.uses_remaining} usos`
                 : "No hay helicópteros disponibles"}
             </span>
-            <span>{chosen.length}/4 soldados</span>
+            <span>
+              {chosen.length}/{HELICOPTER_CAPACITY} soldados
+            </span>
           </div>
 
           {helicopter && !canAffordFlight && (
@@ -148,34 +134,14 @@ export function FlightOrderPanel({ state, enabled, onOrder }: FlightOrderPanelPr
             </p>
           )}
 
-          <ul className="flex flex-wrap gap-2">
-            {soldiersAtOrigin.map((soldier) => {
-              const isChosen = chosen.includes(soldier.id);
-              return (
-                <li key={soldier.id}>
-                  <label
-                    className={`flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-xs ${
-                      isChosen ? "border-cyan-400 bg-cyan-500/15 text-white" : "border-slate-700 text-slate-300"
-                    }`}
-                  >
-                    <input
-                      type="checkbox"
-                      className="accent-cyan-400"
-                      checked={isChosen}
-                      onChange={() =>
-                        setSelectedSoldierIds(
-                          isChosen ? chosen.filter((id) => id !== soldier.id) : [...chosen, soldier.id],
-                        )
-                      }
-                      disabled={!enabled || (!isChosen && chosen.length >= 4)}
-                    />
-                    <UnitSprite src={SOLDIER_SPRITES[soldier.type]} alt="" size="sm" />
-                    {formatSoldierName(soldier.type, soldier.id)}
-                  </label>
-                </li>
-              );
-            })}
-          </ul>
+          <SoldierPicker
+            soldiers={selection.atOrigin}
+            chosen={chosen}
+            capacity={HELICOPTER_CAPACITY}
+            onToggle={selection.toggle}
+            enabled={enabled}
+            tone="cyan"
+          />
 
           <button
             type="button"
@@ -189,64 +155,7 @@ export function FlightOrderPanel({ state, enabled, onOrder }: FlightOrderPanelPr
         </div>
       )}
 
-      {state.flights.length > 0 && (
-        <div className="mt-4 space-y-2">
-          <p role="status" className="rounded-lg border border-cyan-400/20 bg-cyan-950/30 px-3 py-2 text-xs text-cyan-100">
-            {state.status === "setup"
-              ? "Vuelo autorizado y reservado. El reloj está detenido: pulsa Reproducir para iniciar el despliegue."
-              : "Sigue el marcador celeste en el grafo; puedes pausar o avanzar el reloj desde los controles."}
-          </p>
-          <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">Operaciones aéreas</p>
-          {state.flights.map((flight) => (
-            <FlightRow
-              key={flight.id}
-              flight={flight}
-              now={state.time}
-              soldierNames={soldierNames}
-            />
-          ))}
-        </div>
-      )}
+      <FlightList state={state} />
     </Panel>
-  );
-}
-
-function FlightRow({
-  flight,
-  now,
-  soldierNames,
-}: {
-  flight: FlightState;
-  now: number;
-  soldierNames: Map<string, string>;
-}) {
-  const statusLabel = flight.status === "approaching"
-    ? "en camino a recoger"
-    : flight.status === "returning" ? "regresando a la base" : "distribuyendo";
-  const flightNumber = flight.id.slice(flight.id.lastIndexOf("-") + 1);
-  const helicopterNumber = flight.helicopter_id.slice(flight.helicopter_id.lastIndexOf("-") + 1);
-  return (
-    <div className="flight-row">
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex items-center gap-1.5 font-medium text-slate-100">
-          <UnitSprite src={HELICOPTER_SPRITE} alt="Helicóptero" size="sm" />
-          Vuelo {flightNumber} · Helicóptero {helicopterNumber}
-        </span>
-        <span className="text-slate-300">
-          {flight.arrival_time === null
-            ? statusLabel
-            : `${statusLabel} · operación completa en ${formatSeconds(Math.max(0, flight.arrival_time - now))}`}
-        </span>
-      </div>
-      <p className="mt-0.5 text-slate-400">
-        {flight.unit_ids.map((id) => soldierNames.get(id) ?? "Soldado").join(", ")} · ruta{" "}
-        {flight.route.join(" → ")}
-      </p>
-      {flight.planned_tower_ids.length > 0 && (
-        <p className="text-[11px] text-slate-500">
-          Distribución reservada: {flight.planned_tower_ids.join(" → ")}
-        </p>
-      )}
-    </div>
   );
 }

@@ -31,6 +31,9 @@ class LogKind(Enum):
         ENGINEERS_RETURNED: a crew is back at the base and available.
         FLIGHT_ORDERED / FLIGHT_PICKUP / FLIGHT_DISTRIBUTION /
         FLIGHT_COMPLETED / FLIGHT_CANCELLED: helicopter operation progress.
+        TOWER_BUILT: the player built a tower on a GE candidate.
+        WAVE_STARTED: a new enemy wave appeared at the maze entry.
+        WAVE_DEFEATED: every machine of a wave was destroyed.
     """
 
     SIMULATION_STARTED = "simulation_started"
@@ -58,3 +61,6 @@ class LogKind(Enum):
     FLIGHT_DISTRIBUTION = "flight_distribution"
     FLIGHT_COMPLETED = "flight_completed"
     FLIGHT_CANCELLED = "flight_cancelled"
+    TOWER_BUILT = "tower_built"
+    WAVE_STARTED = "wave_started"
+    WAVE_DEFEATED = "wave_defeated"

@@ -4,10 +4,12 @@ if __package__.startswith("backend."):
     from .soldier_stats import SoldierStats
     from .soldier_type import SoldierType
     from .targeting_mode import TargetingMode
+    from ...utils.number_validator import validate_enum
 else:
     from core.tropa.soldier_stats import SoldierStats
     from core.tropa.soldier_type import SoldierType
     from core.tropa.targeting_mode import TargetingMode
+    from utils.number_validator import validate_enum
 
 
 # Combat values from point 5. Purchase prices are scenario configuration;
@@ -35,6 +37,4 @@ def get_soldier_stats(soldier_type: SoldierType) -> SoldierStats:
     Raises:
         TypeError: if the value is not a SoldierType.
     """
-    if not isinstance(soldier_type, SoldierType):
-        raise TypeError("soldier_type must be a SoldierType")
-    return SOLDIER_CATALOG[soldier_type]
+    return SOLDIER_CATALOG[validate_enum(soldier_type, SoldierType, "soldier_type")]

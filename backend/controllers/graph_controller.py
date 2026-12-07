@@ -4,18 +4,18 @@ from fastapi import APIRouter
 
 if __package__.startswith("backend."):
     from ..domain.graph_kind import GraphKind
-    from ..schemas.vertex_ge_schema import VertexGEResponse
-    from ..schemas.vertex_gm_schema import VertexGMResponse
-    from ..schemas.edge_ge_schema import EdgeGEResponse
-    from ..schemas.edge_gm_schema import EdgeGMResponse
+    from ..schemas.vertex_ge_response_schema import VertexGEResponse
+    from ..schemas.vertex_gm_response_schema import VertexGMResponse
+    from ..schemas.edge_ge_response_schema import EdgeGEResponse
+    from ..schemas.edge_gm_response_schema import EdgeGMResponse
     from ..schemas.traversal_schema import TraversalResponse
     from ..service.graph.graph import graph_service
 else:
     from domain.graph_kind import GraphKind
-    from schemas.vertex_ge_schema import VertexGEResponse
-    from schemas.vertex_gm_schema import VertexGMResponse
-    from schemas.edge_ge_schema import EdgeGEResponse
-    from schemas.edge_gm_schema import EdgeGMResponse
+    from schemas.vertex_ge_response_schema import VertexGEResponse
+    from schemas.vertex_gm_response_schema import VertexGMResponse
+    from schemas.edge_ge_response_schema import EdgeGEResponse
+    from schemas.edge_gm_response_schema import EdgeGMResponse
     from schemas.traversal_schema import TraversalResponse
     from service.graph.graph import graph_service
 

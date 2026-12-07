@@ -1,26 +1,15 @@
 class CombatReport:
     """Result of one combat update: every attack that happened, in order."""
 
-    def __init__(self, time: float, events: list):
+    def __init__(self, events: list):
         """Create the report.
 
         Receives:
-            time: logical clock time of the combat update.
             events: AttackEvent list, in the order the attacks happened.
         Returns:
             None.
         """
-        self._time = time
         self._events = tuple(events)
-
-    def get_time(self) -> float:
-        """Return the time of the combat update.
-
-        Receives: nothing.
-        Returns:
-            float: logical clock time.
-        """
-        return self._time
 
     def get_events(self) -> list:
         """Return the attacks of this update.

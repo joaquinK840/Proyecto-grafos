@@ -1,9 +1,9 @@
 from dataclasses import dataclass
 
 if __package__.startswith("backend."):
-    from ...utils.number_validator import validate_non_negative, validate_positive_int
+    from ...utils.number_validator import validate_non_negative, validate_non_negative_int, validate_positive_int
 else:
-    from utils.number_validator import validate_non_negative, validate_positive_int
+    from utils.number_validator import validate_non_negative, validate_non_negative_int, validate_positive_int
 
 
 @dataclass(frozen=True)
@@ -18,9 +18,9 @@ class RepairSettings:
         engineer_cost: price of one engineer (``engineer_cost``, integer >= 0).
     """
 
-    rebuild_time: float = 10.0
-    crew_size: int = 2
-    engineer_cost: int = 100
+    rebuild_time: float
+    crew_size: int
+    engineer_cost: int
 
     def __post_init__(self):
         """Validate the values once, when the settings are created.
@@ -33,7 +33,4 @@ class RepairSettings:
         """
         validate_non_negative(self.rebuild_time, "rebuild_time")
         validate_positive_int(self.crew_size, "crew_size")
-        if isinstance(self.engineer_cost, bool) or not isinstance(self.engineer_cost, int):
-            raise TypeError("engineer_cost must be an integer")
-        if self.engineer_cost < 0:
-            raise ValueError("engineer_cost cannot be negative")
+        validate_non_negative_int(self.engineer_cost, "engineer_cost")

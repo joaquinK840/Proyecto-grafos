@@ -7,8 +7,8 @@ else:
 class queue:
     """FIFO queue (first in, first out).
 
-    Used today by the breadth-first traversal and, later, for routes consumed
-    corridor by corridor, pending transport requests and temporal events.
+    Used by the breadth-first traversal and by `RepairBoard` (bridges
+    waiting for a repair crew, in order of destruction).
 
     It is built on the project ``LinkedList``: items enter at the tail and
     leave from the head, so every operation is O(1). (A Python list would

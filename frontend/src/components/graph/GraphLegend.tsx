@@ -19,7 +19,7 @@ export function GraphLegend({ items }: GraphLegendProps) {
         <li key={`${item.kind}-${item.label}`} className="flex items-center gap-2">
           <svg width="22" height="14" aria-hidden="true">
             {item.kind === "node" && (
-              <g className={nodeClassName(item.tone)}>
+              <g className={nodeClassName(item.tone, { suggested: item.suggested })}>
                 <circle cx="11" cy="7" r="5.5" />
               </g>
             )}

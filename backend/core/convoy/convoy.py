@@ -2,14 +2,10 @@ from typing import Optional
 
 if __package__.startswith("backend."):
     from .convoy_status import ConvoyStatus
-    from ...utils.geometry import point_along_segment
-    from ...utils.number_validator import validate_non_negative
-    from ...utils.tolerances import TIME_TOLERANCE
+    from ..movimiento.leg import Leg
 else:
     from core.convoy.convoy_status import ConvoyStatus
-    from utils.geometry import point_along_segment
-    from utils.number_validator import validate_non_negative
-    from utils.tolerances import TIME_TOLERANCE
+    from core.movimiento.leg import Leg
 
 
 class Convoy:
@@ -22,12 +18,13 @@ class Convoy:
     enters a corridor it cannot change direction until the other end.
     """
 
-    def __init__(self, units: list, start_vertex):
+    def __init__(self, units: list, start_vertex, wave: int = 1):
         """Create the formation at its starting intersection (the GM entry).
 
         Receives:
             units: EnemyUnit list (for example from ``build_convoy_units``).
             start_vertex: VertexGM where it starts.
+            wave: number of the wave this formation belongs to (1, 2, ...).
         Returns:
             None.
         Raises:
@@ -36,14 +33,20 @@ class Convoy:
         if not units:
             raise ValueError("the convoy must have at least one machine")
         self._units = sorted(units, key=lambda unit: unit.get_id())
-        self._status = ConvoyStatus.AT_VERTEX
         self._current = start_vertex
         self._previous = None
         self._visited = [start_vertex]
-        self._corridor = None
-        self._target = None
-        self._departure: Optional[float] = None
-        self._arrival: Optional[float] = None
+        self._leg: Optional[Leg] = None
+        self._wave = wave
+
+    def get_wave(self) -> int:
+        """Return the wave this formation belongs to.
+
+        Receives: nothing.
+        Returns:
+            int: wave number (1 for the first one).
+        """
+        return self._wave
 
     def get_units(self) -> list:
         """Return every machine, alive or not.
@@ -68,7 +71,8 @@ class Convoy:
 
         Receives: nothing.
         Returns:
-            bool: True when no machine is alive (victory by elimination).
+            bool: True when no machine is alive (the wave is defeated and
+            the next one starts).
         """
         return not self.get_alive_units()
 
@@ -77,9 +81,9 @@ class Convoy:
 
         Receives: nothing.
         Returns:
-            ConvoyStatus: current state.
+            ConvoyStatus: IN_CORRIDOR while it has a leg, AT_VERTEX otherwise.
         """
-        return self._status
+        return ConvoyStatus.AT_VERTEX if self._leg is None else ConvoyStatus.IN_CORRIDOR
 
     def get_current_vertex(self):
         """Return the last intersection reached.
@@ -107,7 +111,7 @@ class Convoy:
         Returns:
             Optional[EdgeGM]: the corridor, or None when at an intersection.
         """
-        return self._corridor
+        return None if self._leg is None else self._leg.via
 
     def get_arrival_time(self) -> Optional[float]:
         """Return when it reaches the end of the current corridor.
@@ -116,7 +120,7 @@ class Convoy:
         Returns:
             Optional[float]: arrival time, or None when at an intersection.
         """
-        return self._arrival
+        return None if self._leg is None else self._leg.arrival
 
     def get_visited(self) -> list:
         """Return the intersections visited, in order.
@@ -143,18 +147,14 @@ class Convoy:
             ValueError: if it is already in a corridor, the corridor does not
             touch the current vertex or it is not available.
         """
-        departure = validate_non_negative(now, "now")
-        if self._status is ConvoyStatus.IN_CORRIDOR:
+        if self._leg is not None:
             raise ValueError("the convoy cannot change corridor before reaching an intersection")
         if not edge.connects(self._current):
             raise ValueError(f"corridor {edge.get_id()} does not leave {self._current.get_id()}")
         if not edge.is_available():
             raise ValueError(f"corridor {edge.get_id()} is not available")
-        self._status = ConvoyStatus.IN_CORRIDOR
-        self._corridor = edge
-        self._target = edge.get_opposite(self._current)
-        self._departure = departure
-        self._arrival = departure + edge.get_travel_time()
+        self._leg = Leg.starting(self._current, edge.get_opposite(self._current), now,
+                                 edge.get_travel_time(), via=edge)
 
     def update(self, now: float) -> bool:
         """Advance the clock; reach the end of the corridor if it is time.
@@ -168,15 +168,11 @@ class Convoy:
             the previous one, the corridor end becomes the current one and
             the formation stops (AT_VERTEX) waiting for the next decision.
         """
-        if self._status is not ConvoyStatus.IN_CORRIDOR:
+        if self._leg is None or not self._leg.has_arrived(now):
             return False
-        if now < self._arrival - TIME_TOLERANCE:
-            return False
-        self._previous, self._current = self._current, self._target
+        self._previous, self._current = self._current, self._leg.target
         self._visited.append(self._current)
-        self._status = ConvoyStatus.AT_VERTEX
-        self._corridor = self._target = None
-        self._departure = self._arrival = None
+        self._leg = None
         return True
 
     def position(self, now: float) -> tuple:
@@ -189,12 +185,6 @@ class Convoy:
             interpolated point inside the corridor. It is the
             ``target_position`` the combat uses.
         """
-        if self._status is ConvoyStatus.AT_VERTEX:
+        if self._leg is None:
             return self._current.get_coordinates()
-        return point_along_segment(
-            self._current.get_coordinates(),
-            self._target.get_coordinates(),
-            self._departure,
-            self._arrival - self._departure,
-            now,
-        )
+        return self._leg.position(now)

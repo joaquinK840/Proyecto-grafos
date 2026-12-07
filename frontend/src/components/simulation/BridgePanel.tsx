@@ -1,5 +1,5 @@
 import { Construction, HardHat } from "lucide-react";
-import { formatSeconds } from "../../presentation/formatters";
+import { formatCountdown, formatSeconds } from "../../presentation/formatters";
 import type { BridgeState, RepairSettings } from "../../types/simulation";
 import { Panel } from "../ui/Panel";
 
@@ -92,9 +92,9 @@ function describeRepair(bridge: BridgeState, repairs: RepairSettings, now: numbe
     case "travelling":
       return bridge.crew_arrival === null
         ? `Destruido · ${crew} detenidos sin ruta hacia ${bridge.repair_site}`
-        : `Destruido · ${crew} en camino a ${bridge.repair_site} (llegan en ${formatSeconds(Math.max(0, bridge.crew_arrival - now))})`;
+        : `Destruido · ${crew} en camino a ${bridge.repair_site} (llegan en ${formatCountdown(bridge.crew_arrival, now)})`;
     case "repairing":
-      return `Reconstruyendo · listo en ${formatSeconds(Math.max(0, (bridge.rebuild_at ?? now) - now))}`;
+      return `Reconstruyendo · listo en ${formatCountdown(bridge.rebuild_at ?? now, now)}`;
     case "returning":
       return `Reconstruido · ${crew} vuelven a la base`;
     default:

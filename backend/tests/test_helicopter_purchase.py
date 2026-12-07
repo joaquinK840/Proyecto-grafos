@@ -1,29 +1,17 @@
-import json
-import pathlib
 import unittest
 
 from backend.core.helicoptero.helicopter_errors import HelicopterLimitError
 from backend.core.presupuesto.budget_errors import InsufficientBudgetError
 from backend.core.simulacion.log_kind import LogKind
 from backend.core.tropa.soldier_type import SoldierType
-from backend.repository.scenario_repository import ScenarioRepository
-from backend.repository.simulation_repository import SimulationRepository
-from backend.schemas.scenario_schema import ScenarioPayload
 from backend.schemas.simulation_state_schema import SimulationStateResponse
-from backend.service.scenario.scenario import ScenarioService
-from backend.service.simulation.simulation import SimulationService
-
-
-SCENARIOS_DIR = pathlib.Path(__file__).resolve().parents[2] / "scenarios"
+from backend.tests.support import read_scenario, simulation_service
 
 
 def build_service(**parameter_overrides):
-    scenario_path = SCENARIOS_DIR / "ejemplo-completo.json"
-    data = json.loads(scenario_path.read_text(encoding="utf-8"))
+    data = read_scenario()
     data["parameters"].update(parameter_overrides)
-    scenarios = ScenarioRepository()
-    ScenarioService(scenarios).load(ScenarioPayload.model_validate(data))
-    return SimulationService(scenarios, SimulationRepository())
+    return simulation_service(data)
 
 
 class HelicopterPurchaseTests(unittest.TestCase):
@@ -38,17 +26,17 @@ class HelicopterPurchaseTests(unittest.TestCase):
         )
         simulation = service.create()
 
-        self.assertEqual(simulation.get_helicopters(), [])
+        self.assertEqual(simulation.get_fleet().get_helicopters().all(), [])
         state = SimulationStateResponse.from_entity(simulation)
         self.assertEqual(state.helicopter_settings.max_count, 2)
         self.assertEqual(state.helicopter_settings.purchase_cost, 100)
 
         simulation, entries = service.recruit_helicopter()
-        helicopter = simulation.get_helicopters()[0]
+        helicopter = simulation.get_fleet().get_helicopters().all()[0]
         self.assertEqual(helicopter.get_id(), "helicopter-01")
         self.assertEqual(helicopter.get_position().get_id(), "B")
         self.assertEqual(helicopter.get_speed(), 15)
-        self.assertEqual(helicopter.get_cost(), 30)
+        self.assertEqual(helicopter.get_flight_cost(), 30)
         self.assertEqual(helicopter.get_max_uses(), 4)
         self.assertEqual(simulation.get_budget().get_available(), 400)
         self.assertEqual(entries[0].kind, LogKind.HELICOPTER_RECRUITED)
@@ -64,9 +52,9 @@ class HelicopterPurchaseTests(unittest.TestCase):
         with self.assertRaises(InsufficientBudgetError):
             service.recruit_helicopter()
 
-        self.assertEqual(simulation.get_helicopters(), [])
+        self.assertEqual(simulation.get_fleet().get_helicopters().all(), [])
         self.assertEqual(simulation.get_budget().get_available(), 99)
-        self.assertEqual(simulation.get_log(), [])
+        self.assertEqual(len(simulation.get_log()), 0)
 
     def test_purchase_limit_rejects_additional_helicopters_without_charging(self):
         service = build_service(
@@ -80,7 +68,7 @@ class HelicopterPurchaseTests(unittest.TestCase):
         with self.assertRaises(HelicopterLimitError):
             service.recruit_helicopter()
 
-        self.assertEqual([item.get_id() for item in simulation.get_helicopters()], ["helicopter-01"])
+        self.assertEqual([item.get_id() for item in simulation.get_fleet().get_helicopters().all()], ["helicopter-01"])
         self.assertEqual(simulation.get_budget().get_available(), 400)
         self.assertEqual(len(simulation.get_log()), 1)
 

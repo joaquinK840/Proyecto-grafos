@@ -4,9 +4,9 @@ from pydantic import BaseModel, ConfigDict, Field
 class ExecutionParametersInput(BaseModel):
     """Execution parameters of a scenario.
 
-    The range constraints live here for now because no core entity owns
-    these values yet; when towers, budget, etc. exist they should move to
-    their own classes.
+    This is the single place of the JSON defaults. The ranges are checked
+    here as shape rules (so a bad file answers 422 before anything is
+    built); the core settings classes keep their own invariants.
 
     Attributes:
         tower_limit: K, maximum number of towers (> 0).
@@ -18,6 +18,8 @@ class ExecutionParametersInput(BaseModel):
         bridge_rebuild_people: N engineers each repair needs (> 0, 2 by
             default).
         engineer_cost: price of one engineer (>= 0, 100 by default).
+        tower_cost: price of one tower built by the player (>= 0, 200 by
+            default); ``tower_limit`` K is the most towers a game can build.
         infantry_cost: price of one infantry soldier (>= 0, 100 by default).
         sniper_cost: price of one sniper soldier (>= 0, 300 by default).
         artillery_cost: price of one artillery soldier (>= 0, 500 by default).
@@ -30,6 +32,12 @@ class ExecutionParametersInput(BaseModel):
         helicopter_purchase_cost: price paid once to buy an aircraft.
         helicopter_cost: fixed cost charged once per flight operation.
         helicopter_max_uses: operations allowed per aircraft.
+        wave_initial_robots: robots of wave 1 (> 0, 5 by default).
+        wave_robot_increment: robots added by every wave (>= 0, 5).
+        wave_truck_every / wave_truck_count: every N waves add M trucks
+            (N > 0, M >= 0; 2 and 2 by default).
+        wave_tank_every / wave_tank_count: every N waves add M tanks
+            (N > 0, M >= 0; 3 and 2 by default).
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -41,6 +49,7 @@ class ExecutionParametersInput(BaseModel):
     bridge_rebuild_time: float = Field(default=10, ge=0)
     bridge_rebuild_people: int = Field(default=2, gt=0)
     engineer_cost: int = Field(default=100, ge=0)
+    tower_cost: int = Field(default=200, ge=0)
     infantry_cost: int = Field(default=100, ge=0)
     sniper_cost: int = Field(default=300, ge=0)
     artillery_cost: int = Field(default=500, ge=0)
@@ -52,3 +61,9 @@ class ExecutionParametersInput(BaseModel):
     helicopter_purchase_cost: int = Field(default=100, ge=0)
     helicopter_cost: int = Field(default=100, ge=0)
     helicopter_max_uses: int = Field(default=3, gt=0)
+    wave_initial_robots: int = Field(default=5, gt=0)
+    wave_robot_increment: int = Field(default=5, ge=0)
+    wave_truck_every: int = Field(default=2, gt=0)
+    wave_truck_count: int = Field(default=2, ge=0)
+    wave_tank_every: int = Field(default=3, gt=0)
+    wave_tank_count: int = Field(default=2, ge=0)

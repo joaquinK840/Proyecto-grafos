@@ -1,7 +1,9 @@
 import type { ElevatedGraphData, MazeGraphData } from "../types/graph";
 import type { CanvasLink, CanvasNode, CanvasScene, LegendItem } from "../types/graphView";
 import type { SimulationState } from "../types/simulation";
-import { formatSoldierCount, formatSoldierName } from "./soldierCatalog";
+import { FLIGHT_STATUS_LABELS } from "./flightStatus";
+import { formatRoute, sequenceNumber } from "./formatters";
+import { formatSoldierCount, soldierNamesOf } from "./soldierCatalog";
 import {
   convoySprite,
   ENGINEER_SPRITE,
@@ -26,6 +28,8 @@ export const flightNodeKey = (flightId: string) => `flight:${flightId}`;
 const LEGEND: LegendItem[] = [
   { kind: "node", tone: "base", label: "Base" },
   { kind: "node", tone: "tower-selected", label: "Torre (soldados)" },
+  { kind: "node", tone: "tower", label: "Candidata: clic para construir" },
+  { kind: "node", tone: "tower", suggested: true, label: "Candidata sugerida por el plan" },
   { kind: "node", tone: "convoy", label: "Convoy" },
   { kind: "node", tone: "troop", label: "Traslado en curso" },
   { kind: "node", tone: "troop-stalled", label: "Traslado detenido" },
@@ -65,6 +69,8 @@ function consecutivePairs(path: string[]): Set<string> {
  * @param state Current simulation state.
  * @param attackingTowers Towers that attacked during the last advance.
  * @returns Scene with:
+ *   - the free tower candidates visible (the player clicks one to build
+ *     it) and the ones proposed by the plan of point 4 with a dashed ring;
  *   - the built towers highlighted, with their soldiers as letters
  *     (I = infantry, F = sniper, A = artillery) and a circle with the
  *     largest effective range of their soldiers (active if they attacked);
@@ -89,17 +95,13 @@ export function buildSimulationScene(
 ): CanvasScene {
   const towers = new Map(state.towers.map((tower) => [tower.id, tower]));
   const attacking = new Set(attackingTowers);
+  const suggested = new Set(state.suggested_tower_ids);
   const planned = consecutivePairs(state.convoy.planned_route);
   const travelled = consecutivePairs(state.convoy.visited);
   const tripLegs = new Set(state.trips.map((trip) => trip.edge_id).filter((id): id is string => id !== null));
   const tripRoutes = new Set(state.trips.flatMap((trip) => [...consecutivePairs(trip.route.slice(1))]));
   const soldierTypes = new Map(state.soldiers.map((soldier) => [soldier.id, soldier.type]));
-  const soldierNames = new Map(
-    state.soldiers.map((soldier) => [
-      soldier.id,
-      formatSoldierName(soldier.type, soldier.id),
-    ]),
-  );
+  const soldierNames = soldierNamesOf(state.soldiers);
   const waiting = new Map<string, number>();
   for (const soldier of state.soldiers) {
     if (soldier.status === "at_base" || soldier.status === "at_position") {
@@ -111,6 +113,8 @@ export function buildSimulationScene(
   const geNodes: CanvasNode[] = ge.vertices.map((vertex) => {
     const tower = towers.get(vertex.id);
     const isBase = vertex.position_type === "base";
+    const isCandidate = vertex.position_type === "tower_candidate";
+    const isSuggested = !tower && suggested.has(vertex.id);
     const idle = waiting.get(vertex.id) ?? 0;
     const waitingLabel = formatSoldierCount(idle);
     const baseLabel = `${waitingLabel} ${idle === 1 ? "listo" : "listos"}`;
@@ -127,8 +131,10 @@ export function buildSimulationScene(
       badge: tower?.soldiers.length || idle || undefined,
       tooltip: tower
         ? `Torre ${vertex.id} · ${tower.soldiers.length}/3 soldados · ${tower.reservations.length} en camino`
-        : `${vertex.id} · ${POSITION_STYLES[vertex.position_type].label} · ${waitingLabel}`,
-      dimmed: !tower && !isBase && idle === 0,
+        : `${vertex.id} · ${POSITION_STYLES[vertex.position_type].label}` +
+          `${isSuggested ? " · sugerida por el plan" : ""} · ${waitingLabel}`,
+      dimmed: !tower && !isBase && !isCandidate && idle === 0,
+      suggested: isSuggested,
       size: tower || isBase ? "large" : "small",
     };
   });
@@ -156,11 +162,9 @@ export function buildSimulationScene(
     };
   });
   const flightNodes: CanvasNode[] = state.flights.map((flight) => {
-    const flightNumber = flight.id.slice(flight.id.lastIndexOf("-") + 1);
-    const helicopterNumber = flight.helicopter_id.slice(flight.helicopter_id.lastIndexOf("-") + 1);
-    const status = flight.status === "approaching"
-      ? "recogida"
-      : flight.status === "returning" ? "retorno" : "despliegue";
+    const flightNumber = sequenceNumber(flight.id);
+    const helicopterNumber = sequenceNumber(flight.helicopter_id);
+    const status = FLIGHT_STATUS_LABELS[flight.status].short;
     const passengers = flight.unit_ids
       .map((id) => soldierNames.get(id) ?? "Soldado")
       .join(", ");
@@ -172,7 +176,7 @@ export function buildSimulationScene(
       tone: "helicopter",
       label: `Vuelo ${flightNumber}`,
       sublabel: `${formatSoldierCount(passengerCount)} · ${status}`,
-      tooltip: `Vuelo ${flightNumber} · Helicóptero ${helicopterNumber} · ${passengers} · ruta ${flight.route.join(" → ")}`,
+      tooltip: `Vuelo ${flightNumber} · Helicóptero ${helicopterNumber} · ${passengers} · ruta ${formatRoute(flight.route)}`,
       badge: flight.unit_ids.length,
       icon: HELICOPTER_SPRITE,
       size: "normal",

@@ -14,7 +14,7 @@ import { SimulationWorkspace } from "../components/workspaces/SimulationWorkspac
 import { TowerPlanWorkspace } from "../components/workspaces/TowerPlanWorkspace";
 import { useScenario } from "../hooks/useScenario";
 import { useScenarioGraphs } from "../hooks/useScenarioGraphs";
-import { formatSeconds } from "../presentation/formatters";
+import { formatSeconds, formatRoute } from "../presentation/formatters";
 import type { GraphKind } from "../types/graph";
 import type { DashboardView } from "../types/view";
 
@@ -30,8 +30,11 @@ interface TraversalState {
  *
  * It only composes: data comes from the hooks, drawing and interaction from
  * the workspaces. The view tabs and the "load scenario" button share one row.
- * The simulation workspace lays out its own side column (it owns the
- * simulation state); the other views use the page side column.
+ * The simulation workspace lays out its own columns (it owns the simulation
+ * state) and, on wide screens, the page shrinks to exactly one screen for it:
+ * the scenario cards are hidden and the workspace takes the remaining
+ * height, so playing never needs to scroll the page. The other views use
+ * the page side column.
  * Local state: active view, selected vertex (GE/GM), last traversal and the
  * error of the last scenario load.
  */
@@ -130,42 +133,51 @@ export function GraphDashboard() {
   }
 
   const side = sideColumn();
+  const isSimulation = view === "simulation" && summary !== null && graphs !== null;
 
   return (
     <main className="app-shell">
-      <div className="mx-auto max-w-[1500px] space-y-6 px-4 py-5 sm:px-6 lg:px-8 lg:py-7">
-        <AppHeader isLoading={isLoading} onRefresh={() => void scenario.refresh()} />
+      <div
+        className={
+          isSimulation
+            ? "mx-auto flex max-w-[1800px] flex-col gap-4 px-4 py-4 sm:px-6 xl:h-screen"
+            : "mx-auto max-w-[1500px] space-y-6 px-4 py-5 sm:px-6 lg:px-8 lg:py-7"
+        }
+      >
+        <AppHeader isLoading={isLoading} onRefresh={() => void scenario.refresh()} compact={isSimulation} />
 
-        <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <StatCard
-            label="Escenario"
-            value={summary?.name ?? "—"}
-            detail={summary ? "Cargado en el servidor" : "Sin escenario cargado"}
-            icon={<FileJson size={18} />}
-            accent="indigo"
-          />
-          <StatCard
-            label="Grafo elevado GE"
-            value={summary ? `${summary.ge_vertex_count} · ${summary.ge_edge_count}` : "—"}
-            detail={summary ? `Vértices · aristas · base ${summary.base_id}` : "Posiciones y puentes"}
-            icon={<Mountain size={18} />}
-            accent="amber"
-          />
-          <StatCard
-            label="Laberinto GM"
-            value={summary ? `${summary.gm_vertex_count} · ${summary.gm_edge_count}` : "—"}
-            detail={summary ? `Vértices · corredores · ${summary.entry_id} → ${summary.exit_id}` : "Corredores del convoy"}
-            icon={<Route size={18} />}
-            accent="cyan"
-          />
-          <StatCard
-            label="Ruta más rápida GM"
-            value={summary ? formatSeconds(summary.shortest_maze_time) : "—"}
-            detail={summary ? summary.shortest_maze_route.join(" → ") : "Entrada → salida"}
-            icon={<Timer size={18} />}
-            accent="emerald"
-          />
-        </section>
+        {!isSimulation && (
+          <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard
+              label="Escenario"
+              value={summary?.name ?? "—"}
+              detail={summary ? "Cargado en el servidor" : "Sin escenario cargado"}
+              icon={<FileJson size={18} />}
+              accent="indigo"
+            />
+            <StatCard
+              label="Grafo elevado GE"
+              value={summary ? `${summary.ge_vertex_count} · ${summary.ge_edge_count}` : "—"}
+              detail={summary ? `Vértices · aristas · base ${summary.base_id}` : "Posiciones y puentes"}
+              icon={<Mountain size={18} />}
+              accent="amber"
+            />
+            <StatCard
+              label="Laberinto GM"
+              value={summary ? `${summary.gm_vertex_count} · ${summary.gm_edge_count}` : "—"}
+              detail={summary ? `Vértices · corredores · ${summary.entry_id} → ${summary.exit_id}` : "Corredores del convoy"}
+              icon={<Route size={18} />}
+              accent="cyan"
+            />
+            <StatCard
+              label="Ruta más rápida GM"
+              value={summary ? formatSeconds(summary.shortest_maze_time) : "—"}
+              detail={summary ? formatRoute(summary.shortest_maze_route) : "Entrada → salida"}
+              icon={<Timer size={18} />}
+              accent="emerald"
+            />
+          </section>
+        )}
 
         {error && <Notice tone="error">{error}</Notice>}
 
@@ -183,8 +195,10 @@ export function GraphDashboard() {
         </div>
         {loadError && <Notice tone="error">{loadError}</Notice>}
 
-        {view === "simulation" && summary && graphs ? (
-          <SimulationWorkspace graphs={graphs} summary={summary} />
+        {isSimulation && summary && graphs ? (
+          <div className="xl:min-h-0 xl:flex-1">
+            <SimulationWorkspace graphs={graphs} summary={summary} />
+          </div>
         ) : (
           <div className={`grid items-start gap-5 ${side ? "xl:grid-cols-[minmax(0,1fr)_340px]" : ""}`}>
             <div className="min-w-0 space-y-5">{mainContent()}</div>
