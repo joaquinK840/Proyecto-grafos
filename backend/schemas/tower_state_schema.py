@@ -51,9 +51,7 @@ class TowerStateResponse(BaseModel):
             free_capacity=tower.free_capacity(),
             reservations=tower.get_reservations(),
             soldiers=[
-                SoldierStateResponse.from_entity(
-                    soldier, tower.get_height(), beta, now, position, target_position,
-                )
+                SoldierStateResponse.from_entity(soldier, tower, beta, now, target_position)
                 for soldier in tower.get_occupants()
             ],
         )

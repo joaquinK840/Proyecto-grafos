@@ -1,4 +1,6 @@
 import artilleryImage from "../assets/units/artillero.png";
+import engineerImage from "../assets/units/ingeniero.png";
+import helicopterImage from "../assets/units/helicoptero.png";
 import truckImage from "../assets/units/camion.png";
 import sniperImage from "../assets/units/francotirador.png";
 import infantryImage from "../assets/units/infanteria.png";
@@ -19,12 +21,18 @@ export const SOLDIER_SPRITES: Record<SoldierType, string> = {
   artillery: artilleryImage,
 };
 
+/** Pixel art sprite used for engineers in the purchase panel. */
+export const ENGINEER_SPRITE = engineerImage;
+
 /** Pixel art sprite of every enemy machine. */
 export const ENEMY_SPRITES: Record<EnemyType, string> = {
   tank: tankImage,
   truck: truckImage,
   robot: robotImage,
 };
+
+/** Pixel art helicopter used by the flight panel and simulation canvas. */
+export const HELICOPTER_SPRITE = helicopterImage;
 
 /** Machines from strongest to weakest, to pick the one that represents the convoy. */
 const STRENGTH_ORDER: EnemyType[] = ["tank", "truck", "robot"];

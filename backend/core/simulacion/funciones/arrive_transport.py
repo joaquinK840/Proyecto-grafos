@@ -1,9 +1,11 @@
 if __package__.startswith("backend."):
     from ..log_entry import LogEntry
     from ..log_kind import LogKind
+    from .land_soldiers import land_soldiers
 else:
     from core.simulacion.log_entry import LogEntry
     from core.simulacion.log_kind import LogKind
+    from core.simulacion.funciones.land_soldiers import land_soldiers
 
 
 def arrive_transport(simulation, trip, vertex, time: float) -> None:
@@ -12,28 +14,19 @@ def arrive_transport(simulation, trip, vertex, time: float) -> None:
     Receives:
         simulation: Simulation.
         trip: completed TRANSPORT Trip.
-        vertex: destination VertexGE.
+        vertex: VertexGE of the destination tower.
         time: arrival instant.
     Returns:
         None.
     How it works:
-        - Built tower: ``Tower.arrive`` turns each reservation into an
-          occupation; the soldier attacks from the NEXT combat update
-          (point 5), because ``can_attack`` requires a time strictly after
-          the arrival and troop arrivals run after the combat update of the
-          same instant.
-        - Any other vertex: the soldiers stand there (``stand_at``) and can
-          receive new orders.
+        ``land_soldiers`` puts them in the tower (they attack from the next
+        combat update; a transport always ends at a built tower, checked by
+        ``validate_transport_request``) and the arrival is recorded.
     """
-    tower = simulation.find_tower(vertex.get_id())
-    for soldier in trip.get_units():
-        if tower is not None:
-            tower.arrive(soldier, time)
-        else:
-            soldier.stand_at(vertex.get_id(), vertex.is_base())
-    simulation.record(LogEntry(time, LogKind.TRANSPORT_COMPLETED, {
+    soldiers = trip.get_units()
+    land_soldiers(simulation, soldiers, vertex, time)
+    simulation.get_log().record(LogEntry(time, LogKind.TRANSPORT_COMPLETED, {
         "trip_id": trip.get_id(),
         "destination": vertex.get_id(),
-        "soldier_ids": [soldier.get_id() for soldier in trip.get_units()],
-        "is_tower": tower is not None,
+        "soldier_ids": [soldier.get_id() for soldier in soldiers],
     }))

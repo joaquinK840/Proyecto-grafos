@@ -463,6 +463,13 @@ button:focus-visible {
   opacity: 0.42;
 }
 
+/* Tower candidate proposed by the plan (point 4): the player decides. */
+.graph-node.is-suggested > circle {
+  stroke: #fbbf24;
+  stroke-width: 2.5px;
+  stroke-dasharray: 4 3;
+}
+
 .graph-node.size-small .graph-node-label {
   font-size: 9.5px;
   font-weight: 600;
@@ -838,6 +845,11 @@ button:focus-visible {
   filter: drop-shadow(0 0 7px rgb(134 239 172 / 60%));
 }
 
+/* A stalled transport glows yellow, like its stroke. */
+.graph-node.node-troop-stalled > circle {
+  filter: drop-shadow(0 0 7px rgb(253 224 71 / 60%));
+}
+
 .mode-toggle {
   display: inline-flex;
   overflow: hidden;
@@ -892,6 +904,36 @@ button:focus-visible {
 .graph-node.node-crew > circle {
   stroke-width: 3px;
   stroke-dasharray: 3 2;
+}
+
+.node-helicopter,
+.tone-helicopter {
+  --node-fill: #164e63;
+  --node-stroke: #67e8f9;
+}
+
+.graph-node.node-helicopter > circle {
+  stroke-width: 3px;
+  filter: drop-shadow(0 0 8px rgb(103 232 249 / 65%));
+}
+
+.graph-node.node-helicopter {
+  transition: transform 250ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .graph-node.node-helicopter {
+    transition: none;
+  }
+}
+
+.flight-row {
+  border: 1px solid rgb(34 211 238 / 30%);
+  border-left: 3px solid #67e8f9;
+  border-radius: 8px;
+  padding: 6px 10px;
+  font-size: 12px;
+  background: rgb(8 47 73 / 35%);
 }
 
 .trip-row.is-crew {
@@ -1046,4 +1088,98 @@ button:focus-visible {
   border-color: rgb(244 63 94 / 55%);
   color: #fecdd3;
   background: linear-gradient(135deg, rgb(76 5 25 / 60%), rgb(15 23 42 / 60%));
+}
+
+/* ---------- Tabbed panels (simulation side columns) ---------- */
+
+.panel-tabs {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  overflow-x: auto;
+  border-bottom: 1px solid rgb(51 65 85 / 60%);
+  padding: 6px 6px 0;
+  background: rgb(15 23 42 / 35%);
+}
+
+.panel-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  border-radius: 10px 10px 0 0;
+  padding: 6px 9px;
+  font-size: 12px;
+  white-space: nowrap;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.panel-tab:hover {
+  color: #e2e8f0;
+}
+
+.panel-tab.is-active {
+  border-color: rgb(51 65 85 / 72%);
+  color: #f8fafc;
+  background: rgb(99 102 241 / 16%);
+}
+
+.panel-tab-badge {
+  border-radius: 999px;
+  padding: 0 6px;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: #cbd5e1;
+  background: rgb(51 65 85 / 70%);
+}
+
+/* A panel inside a tab keeps its content but not its card frame. */
+.tab-body > .panel {
+  overflow: visible;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.tab-body > .panel > .panel-header {
+  padding: 12px 16px;
+}
+
+.tab-body > .panel > .p-5 {
+  padding: 14px 16px;
+}
+
+.tab-body > .panel + .panel {
+  border-top: 1px solid rgb(51 65 85 / 60%);
+}
+
+/* Short header of the simulation view. */
+.brand-mark.is-compact {
+  height: 34px;
+  width: 34px;
+  border-radius: 11px;
+}
+
+/* Elapsed time and current wave above the simulation plane. */
+.match-counter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid rgb(51 65 85 / 72%);
+  border-radius: 10px;
+  padding: 5px 10px;
+  font-size: 12px;
+  white-space: nowrap;
+  background: rgb(2 6 23 / 55%);
+}
+
+.match-counter-value {
+  font-size: 15px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #f8fafc;
 }

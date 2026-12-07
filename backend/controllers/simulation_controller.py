@@ -2,12 +2,16 @@ from fastapi import APIRouter, status
 
 if __package__.startswith("backend."):
     from ..schemas.advance_schema import AdvanceRequest
+    from ..schemas.build_tower_schema import BuildTowerRequest
+    from ..schemas.flight_order_schema import FlightOrderRequest
     from ..schemas.recruit_soldier_schema import RecruitSoldierRequest
     from ..schemas.simulation_state_schema import SimulationStateResponse
     from ..schemas.transport_order_schema import TransportOrderRequest
     from ..service.simulation.simulation import simulation_service
 else:
     from schemas.advance_schema import AdvanceRequest
+    from schemas.build_tower_schema import BuildTowerRequest
+    from schemas.flight_order_schema import FlightOrderRequest
     from schemas.recruit_soldier_schema import RecruitSoldierRequest
     from schemas.simulation_state_schema import SimulationStateResponse
     from schemas.transport_order_schema import TransportOrderRequest
@@ -37,6 +41,22 @@ def get_simulation():
         SimulationStateResponse: state (409 if none was created).
     """
     return SimulationStateResponse.from_entity(simulation_service.get())
+
+
+@router.post("/towers", response_model=SimulationStateResponse)
+def build_tower(payload: BuildTowerRequest):
+    """Build a tower on a GE candidate chosen by the player.
+
+    Receives:
+        payload: ``vertex_id`` of the position (request body).
+    Returns:
+        SimulationStateResponse: updated state with the purchase in
+        ``new_log`` (404 if the position does not exist; 409 if it is not a
+        free candidate, the limit K was reached, the budget is not enough or
+        the confrontation ended).
+    """
+    simulation, new_entries = simulation_service.build_tower(payload.vertex_id)
+    return SimulationStateResponse.from_entity(simulation, new_entries)
 
 
 @router.post("/soldiers", response_model=SimulationStateResponse)
@@ -69,6 +89,13 @@ def recruit_engineer():
     return SimulationStateResponse.from_entity(simulation, new_entries)
 
 
+@router.post("/helicopters", response_model=SimulationStateResponse)
+def recruit_helicopter():
+    """Buy one helicopter from the configured fleet."""
+    simulation, new_entries = simulation_service.recruit_helicopter()
+    return SimulationStateResponse.from_entity(simulation, new_entries)
+
+
 @router.post("/transports", response_model=SimulationStateResponse)
 def order_transport(payload: TransportOrderRequest):
     """Order a ground transport of soldiers (point 7).
@@ -82,6 +109,18 @@ def order_transport(payload: TransportOrderRequest):
     """
     simulation, new_entries = simulation_service.order_transport(
         payload.origin_id, payload.destination_id, payload.mode, payload.soldier_ids,
+    )
+    return SimulationStateResponse.from_entity(simulation, new_entries)
+
+
+@router.post("/flights", response_model=SimulationStateResponse)
+def order_flight(payload: FlightOrderRequest):
+    """Authorize a helicopter operation, including excess distribution."""
+    simulation, new_entries = simulation_service.order_flight(
+        payload.helicopter_id,
+        payload.origin_id,
+        payload.destination_id,
+        payload.soldier_ids,
     )
     return SimulationStateResponse.from_entity(simulation, new_entries)
 

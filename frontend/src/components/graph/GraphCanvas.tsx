@@ -140,7 +140,7 @@ export function GraphCanvas({
               return (
                 <g
                   key={node.id}
-                  className={`${nodeClassName(node.tone, { selected: isSelected, dimmed: node.dimmed })} size-${node.size ?? "normal"}`}
+                  className={`${nodeClassName(node.tone, { selected: isSelected, dimmed: node.dimmed, suggested: node.suggested })} size-${node.size ?? "normal"}`}
                   transform={`translate(${point.x},${point.y})`}
                   role="button"
                   tabIndex={0}

@@ -58,7 +58,7 @@ class BridgeStateResponse(BaseModel):
             queue_position=queue_position,
             repair_status=None if job is None else job.get_status().value,
             repair_site=None if job is None else job.get_site().get_id(),
-            engineer_ids=[] if job is None else [e.get_id() for e in job.get_engineers()],
+            engineer_ids=[] if job is None else job.get_engineer_ids(),
             crew_arrival=None if crew_trip is None else crew_trip.get_estimated_arrival(),
             rebuild_at=None if job is None else job.get_rebuild_at(),
         )

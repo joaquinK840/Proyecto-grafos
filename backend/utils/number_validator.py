@@ -110,3 +110,47 @@ def validate_positive_int(value, field_name: str) -> int:
     if value <= 0:
         raise ValueError(f"{field_name} must be greater than zero")
     return value
+
+
+def validate_non_negative_int(value, field_name: str) -> int:
+    """Validate that a value is an integer greater than or equal to zero.
+
+    Receives:
+        value: candidate integer (bool is rejected).
+        field_name: name of the field, used in the error message.
+    Returns:
+        int: the same integer once validated.
+    How it works:
+        Checks the type is ``int`` (excluding bool, a subclass of int) and
+        that ``value >= 0``. Used for money (costs, budget, rewards) and
+        amounts (convoy machines), which are whole numbers.
+    Raises:
+        TypeError: if the value is not an integer.
+        ValueError: if the value is negative.
+    """
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise TypeError(f"{field_name} must be an integer")
+    if value < 0:
+        raise ValueError(f"{field_name} cannot be negative")
+    return value
+
+
+def validate_enum(value, enum_type, field_name: str):
+    """Validate that a value is a member of an enumeration.
+
+    Receives:
+        value: candidate member.
+        enum_type: Enum class the value must belong to.
+        field_name: name of the field, used in the error message.
+    Returns:
+        The same member once validated.
+    How it works:
+        A single ``isinstance`` check shared by every catalog (position
+        types, roles, connection types, travel modes, soldier and enemy
+        types), so the rule and its message live in one place.
+    Raises:
+        TypeError: if the value is not a member of ``enum_type``.
+    """
+    if not isinstance(value, enum_type):
+        raise TypeError(f"{field_name} must be a {enum_type.__name__}")
+    return value

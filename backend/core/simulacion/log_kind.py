@@ -19,6 +19,7 @@ class LogKind(Enum):
         TRANSPORT_RESUMED: a stopped transport found a route again.
         TRANSPORT_COMPLETED: a transport reached its destination.
         ENGINEER_RECRUITED: an engineer was bought and appeared at the base.
+        HELICOPTER_RECRUITED: a helicopter was bought and appeared at the base.
         BRIDGE_DESTROYED: a motorcycle finished crossing a bridge and its
             resistance reached zero (point 8); the bridge joins the repair
             queue.
@@ -28,6 +29,11 @@ class LogKind(Enum):
         REPAIR_STARTED: the crew reached the bridge and started working.
         BRIDGE_REBUILT: the bridge got its maximum resistance back.
         ENGINEERS_RETURNED: a crew is back at the base and available.
+        FLIGHT_ORDERED / FLIGHT_PICKUP / FLIGHT_DISTRIBUTION /
+        FLIGHT_COMPLETED / FLIGHT_CANCELLED: helicopter operation progress.
+        TOWER_BUILT: the player built a tower on a GE candidate.
+        WAVE_STARTED: a new enemy wave appeared at the maze entry.
+        WAVE_DEFEATED: every machine of a wave was destroyed.
     """
 
     SIMULATION_STARTED = "simulation_started"
@@ -43,9 +49,18 @@ class LogKind(Enum):
     TRANSPORT_RESUMED = "transport_resumed"
     TRANSPORT_COMPLETED = "transport_completed"
     ENGINEER_RECRUITED = "engineer_recruited"
+    HELICOPTER_RECRUITED = "helicopter_recruited"
     BRIDGE_DESTROYED = "bridge_destroyed"
     REPAIR_WAITING = "repair_waiting"
     REPAIR_DISPATCHED = "repair_dispatched"
     REPAIR_STARTED = "repair_started"
     BRIDGE_REBUILT = "bridge_rebuilt"
     ENGINEERS_RETURNED = "engineers_returned"
+    FLIGHT_ORDERED = "flight_ordered"
+    FLIGHT_PICKUP = "flight_pickup"
+    FLIGHT_DISTRIBUTION = "flight_distribution"
+    FLIGHT_COMPLETED = "flight_completed"
+    FLIGHT_CANCELLED = "flight_cancelled"
+    TOWER_BUILT = "tower_built"
+    WAVE_STARTED = "wave_started"
+    WAVE_DEFEATED = "wave_defeated"

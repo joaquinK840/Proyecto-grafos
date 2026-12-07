@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { elevatedGraphApi } from "../services/elevatedGraphApi";
 import type { ScenarioSummary } from "../types/scenario";
-import type { TravelMode } from "../types/spanningTree";
+import type { TravelMode } from "../types/simulation";
 import { useAsyncResource } from "./useAsyncResource";
 
 /**

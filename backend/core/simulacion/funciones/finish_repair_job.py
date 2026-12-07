@@ -22,13 +22,13 @@ def finish_repair_job(simulation, job, time: float) -> None:
         and the queue is checked again: the same crew can take the next
         destroyed bridge at once (the delay is only the way back).
     """
-    base_id = simulation.get_elevated().get_base().get_id()
+    base_id = simulation.get_base().get_id()
     for engineer in job.get_engineers():
         engineer.back_at_base(base_id)
-    simulation.drop_job(job.get_id())
-    simulation.record(LogEntry(time, LogKind.ENGINEERS_RETURNED, {
+    simulation.get_repairs().get_jobs().drop(job.get_id())
+    simulation.get_log().record(LogEntry(time, LogKind.ENGINEERS_RETURNED, {
         "job_id": job.get_id(),
         "bridge_id": job.get_bridge().get_id(),
-        "engineer_ids": [engineer.get_id() for engineer in job.get_engineers()],
+        "engineer_ids": job.get_engineer_ids(),
     }))
     dispatch_repairs(simulation, time)

@@ -3,8 +3,7 @@
  * They mirror the backend `SpanningTreeResponse` schema.
  */
 
-/** Ground transport mode whose edge time is used as weight. */
-export type TravelMode = "foot" | "moto";
+import type { TravelMode } from "./simulation";
 
 /** One edge of the tree, oriented from the parent (closer to the base) to the child. */
 export interface SpanningTreeEdge {

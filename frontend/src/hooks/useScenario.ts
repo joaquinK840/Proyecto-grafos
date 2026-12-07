@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { scenarioApi } from "../services/scenarioApi";
 import type { ScenarioSummary } from "../types/scenario";
+import { errorMessage } from "../services/errorMessage";
 
 /**
  * State of the scenario loaded in the backend.
@@ -25,7 +26,7 @@ export function useScenario() {
     try {
       setSummary(await scenarioApi.getCurrent());
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "No se pudo consultar el escenario.");
+      setError(errorMessage(cause, "No se pudo consultar el escenario."));
     } finally {
       setIsLoading(false);
     }

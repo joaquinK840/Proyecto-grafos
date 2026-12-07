@@ -3,12 +3,14 @@ from typing import Optional
 from pydantic import BaseModel
 
 if __package__.startswith("backend."):
-    from ..core.combate.funciones.effective_range import effective_range
-    from ..core.combate.funciones.is_in_range import is_in_range
+    from ..core.combate.funciones.soldier_reach import soldier_reach
+    from ..core.combate.funciones.soldier_reaches import soldier_reaches
+    from ..core.torre.tower import Tower
     from ..core.tropa.soldier import Soldier
 else:
-    from core.combate.funciones.effective_range import effective_range
-    from core.combate.funciones.is_in_range import is_in_range
+    from core.combate.funciones.soldier_reach import soldier_reach
+    from core.combate.funciones.soldier_reaches import soldier_reaches
+    from core.torre.tower import Tower
     from core.tropa.soldier import Soldier
 
 
@@ -39,35 +41,33 @@ class SoldierStateResponse(BaseModel):
     in_range: bool
 
     @classmethod
-    def from_entity(cls, soldier: Soldier, tower_height: float, beta: float, now: float,
-                    tower_position: tuple, target_position: tuple) -> "SoldierStateResponse":
+    def from_entity(cls, soldier: Soldier, tower: Tower, beta: float, now: float,
+                    target_position: tuple) -> "SoldierStateResponse":
         """Build the response from a core soldier.
 
         Receives:
             soldier: stationed Soldier.
-            tower_height: z of its tower.
+            tower: its Tower.
             beta: β of the scenario.
             now: current logical time.
-            tower_position: (x, y) of its tower.
             target_position: (x, y) of the convoy at ``now``.
         Returns:
             SoldierStateResponse: serializable representation.
         How it works:
-            The range check reuses the combat functions (``effective_range``
-            and ``is_in_range``), so the interface shows exactly what the
-            combat would decide, without repeating the rule.
+            Only copies values: the range comes from the combat rule
+            (``soldier_reach`` / ``soldier_reaches``) and the cooldown from
+            ``Soldier.cooldown_left``, so the interface shows exactly what
+            the combat decides.
         """
         stats = soldier.get_stats()
-        reach = effective_range(stats.base_range, tower_height, beta)
-        next_attack_at = soldier.get_next_attack_at()
         return cls(
             id=soldier.get_id(),
             type=soldier.get_type().value,
             damage=stats.damage,
             attack_frequency=stats.attack_frequency,
             attack_period=stats.attack_period,
-            effective_range=reach,
-            next_attack_at=next_attack_at,
-            ready_in=0.0 if next_attack_at is None else max(0.0, next_attack_at - now),
-            in_range=is_in_range(tower_position, target_position, reach),
+            effective_range=soldier_reach(tower, soldier, beta),
+            next_attack_at=soldier.get_next_attack_at(),
+            ready_in=soldier.cooldown_left(now),
+            in_range=soldier_reaches(tower, soldier, target_position, beta),
         )

@@ -58,7 +58,7 @@ def handle_troop_arrival(simulation, event: ScheduledEvent) -> None:
            trip when no route exists (point 7). Reroutes and stops are
            recorded; a moving trip gets its next arrival scheduled.
     """
-    trip = simulation.find_trip(event.subject_id)
+    trip = simulation.get_trips().find(event.subject_id)
     if trip is None:
         return
     time = event.time
@@ -69,20 +69,20 @@ def handle_troop_arrival(simulation, event: ScheduledEvent) -> None:
 
     if trip.is_at_destination():
         trip.complete()
-        simulation.drop_trip(trip.get_id())
+        simulation.get_trips().drop(trip.get_id())
         _ARRIVAL_BY_PURPOSE[trip.get_purpose()](simulation, trip, vertex, time)
         return
 
     step = continue_trip(trip, simulation.get_elevated(), time)
     if step is TripStep.STALLED:
-        simulation.record(LogEntry(time, LogKind.TRANSPORT_STALLED, {
+        simulation.get_log().record(LogEntry(time, LogKind.TRANSPORT_STALLED, {
             "trip_id": trip.get_id(),
             "vertex": vertex.get_id(),
             "destination": trip.get_destination().get_id(),
         }))
         return
     if step is TripStep.REROUTED:
-        simulation.record(LogEntry(time, LogKind.TRANSPORT_REROUTED, {
+        simulation.get_log().record(LogEntry(time, LogKind.TRANSPORT_REROUTED, {
             "trip_id": trip.get_id(),
             "vertex": vertex.get_id(),
             "route": trip.get_route_ids(),

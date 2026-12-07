@@ -5,13 +5,13 @@ if __package__.startswith("backend."):
     from .connection_type import ConnectionType
     from ...vertice.GE.vertexGE import VertexGE
     from .funciones.validate_bridge_resistance import validate_bridge_resistance
-    from ....utils.number_validator import validate_positive
+    from ....utils.number_validator import validate_enum, validate_positive
 else:
     from core.arista.aristaCommon.edgeMain import EdgeMain
     from core.arista.GE.connection_type import ConnectionType
     from core.vertice.GE.vertexGE import VertexGE
     from core.arista.GE.funciones.validate_bridge_resistance import validate_bridge_resistance
-    from utils.number_validator import validate_positive
+    from utils.number_validator import validate_enum, validate_positive
 
 
 class EdgeGE(EdgeMain):
@@ -81,9 +81,7 @@ class EdgeGE(EdgeMain):
         Raises:
             TypeError: if it is not a ConnectionType member.
         """
-        if not isinstance(connection_type, ConnectionType):
-            raise TypeError("connection_type must be a ConnectionType")
-        return connection_type
+        return validate_enum(connection_type, ConnectionType, "connection_type")
 
     @staticmethod
     def _validate_optional_time(time_value, field_name: str) -> Optional[float]:
@@ -134,24 +132,6 @@ class EdgeGE(EdgeMain):
             bool: True if the connection type is BRIDGE.
         """
         return self._connection_type is ConnectionType.BRIDGE
-
-    def allows_foot(self) -> bool:
-        """Tell whether walking is allowed on this edge.
-
-        Receives: nothing.
-        Returns:
-            bool: True if a foot time was defined.
-        """
-        return self._foot_time is not None
-
-    def allows_moto(self) -> bool:
-        """Tell whether motorcycles are allowed on this edge.
-
-        Receives: nothing.
-        Returns:
-            bool: True if a motorcycle time was defined.
-        """
-        return self._moto_time is not None
 
     def get_foot_time(self) -> Optional[float]:
         """Return the travel time on foot.

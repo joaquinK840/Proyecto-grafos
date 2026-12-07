@@ -3,13 +3,13 @@ if __package__.startswith("backend."):
     from ....core.vertice.GM.vertexGM import VertexGM
     from ....core.arista.GM.edgeGM import EdgeGM
     from ....schemas.graph_gm_schema import GraphGMInput
-    from .as_scenario_error import as_scenario_error
+    from .build_graph import build_graph
 else:
     from core.grafo.GM.graphGM import GraphGM
     from core.vertice.GM.vertexGM import VertexGM
     from core.arista.GM.edgeGM import EdgeGM
     from schemas.graph_gm_schema import GraphGMInput
-    from service.scenario.funciones.as_scenario_error import as_scenario_error
+    from service.scenario.funciones.build_graph import build_graph
 
 
 def build_graph_gm(data: GraphGMInput) -> GraphGM:
@@ -18,32 +18,30 @@ def build_graph_gm(data: GraphGMInput) -> GraphGM:
     Receives:
         data: GM section of the scenario JSON (already shape-checked).
     Returns:
-        GraphGM: graph with every vertex and corridor, globally validated.
+        GraphGM: graph with every vertex and corridor, globally validated
+        (single entry, single exit and a path between them).
     How it works:
-        1. Creates every VertexGM and adds it to the graph.
-        2. Creates every EdgeGM using the stored vertices as endpoints.
-        3. Runs ``GraphGM.validate`` (single entry, single exit and a path
-           between them).
-        Each step runs inside ``as_scenario_error`` so a broken rule is
-        reported with the element that caused it.
+        Gives ``build_graph`` the two GM constructors (``_vertex`` and
+        ``_edge``); the corridor endpoints are the stored vertices.
     Raises:
         ScenarioValidationError: if any element or global rule is invalid.
     """
-    graph = GraphGM()
-    for vertex in data.vertices:
-        with as_scenario_error(f"GM vertex {vertex.id}"):
-            graph.add_vertex(VertexGM(vertex.id, vertex.x, vertex.y, vertex.role))
+    return build_graph(GraphGM(), "GM", data, _vertex, _edge)
 
-    for edge in data.edges:
-        with as_scenario_error(f"GM edge {edge.id}"):
-            graph.add_edge(EdgeGM(
-                edge.id,
-                graph.get_vertex(edge.v1),
-                graph.get_vertex(edge.v2),
-                edge.length,
-                edge.speed,
-            ))
 
-    with as_scenario_error("GM"):
-        graph.validate()
-    return graph
+def _vertex(vertex) -> VertexGM:
+    """Create a VertexGM from its JSON input (receives VertexGMInput, returns VertexGM)."""
+    return VertexGM(vertex.id, vertex.x, vertex.y, vertex.role)
+
+
+def _edge(edge, graph: GraphGM) -> EdgeGM:
+    """Create an EdgeGM (corridor) from its JSON input.
+
+    Receives:
+        edge: EdgeGMInput.
+        graph: GM that already holds the endpoints.
+    Returns:
+        EdgeGM: corridor between the stored vertices ``v1`` and ``v2``.
+    """
+    return EdgeGM(edge.id, graph.get_vertex(edge.v1), graph.get_vertex(edge.v2),
+                  edge.length, edge.speed)

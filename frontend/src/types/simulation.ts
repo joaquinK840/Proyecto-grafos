@@ -7,7 +7,6 @@
 export type SimulationStatus =
   | "setup"
   | "running"
-  | "victory_elimination"
   | "defeat"
   | "victory_resistance";
 
@@ -35,12 +34,21 @@ export type LogKind =
   | "transport_resumed"
   | "transport_completed"
   | "engineer_recruited"
+  | "helicopter_recruited"
   | "bridge_destroyed"
   | "repair_waiting"
   | "repair_dispatched"
   | "repair_started"
   | "bridge_rebuilt"
-  | "engineers_returned";
+  | "engineers_returned"
+  | "flight_ordered"
+  | "flight_pickup"
+  | "flight_distribution"
+  | "flight_completed"
+  | "flight_cancelled"
+  | "tower_built"
+  | "wave_started"
+  | "wave_defeated";
 
 /** One line of the simulation log; `data` depends on `kind`. */
 export interface LogEntry {
@@ -59,8 +67,19 @@ export interface EnemyUnitState {
   alive: boolean;
 }
 
-/** The enemy formation (one shared position). */
+/** Machines of one wave, by type. */
+export interface WaveComposition {
+  robot: number;
+  truck: number;
+  tank: number;
+}
+
+/** The enemy formation of the current wave (one shared position). */
 export interface ConvoyState {
+  /** Number of the wave on the field (1, 2, ...). */
+  wave: number;
+  /** What the following wave will bring. */
+  next_wave: WaveComposition;
   status: "at_vertex" | "in_corridor";
   x: number;
   y: number;
@@ -111,6 +130,62 @@ export interface RosterSoldier {
   /** GE vertex where it stands; null while in transit. */
   location_id: string | null;
   trip_id: string | null;
+  /** Active helicopter operation, including the approach to pickup. */
+  flight_id: string | null;
+}
+
+/** Configured helicopter and its current position and use count. */
+export interface HelicopterState {
+  id: string;
+  status: "available" | "in_flight" | "exhausted";
+  speed: number;
+  cost: number;
+  uses_remaining: number;
+  max_uses: number;
+  current_vertex_id: string;
+  target_vertex_id: string | null;
+  flight_id: string | null;
+  x: number;
+  y: number;
+}
+
+/** Purchase limits and costs configured by the scenario. */
+export interface HelicopterSettingsState {
+  max_count: number;
+  speed: number;
+  purchase_cost: number;
+  flight_cost: number;
+  max_uses: number;
+}
+
+/** Price of a tower and how many may be built (K). */
+export interface TowerSettingsState {
+  cost: number;
+  limit: number;
+}
+
+/** Purchase prices for the scenario's soldier specialties. */
+export interface SoldierPurchaseCostsState {
+  infantry: number;
+  sniper: number;
+  artillery: number;
+}
+
+/** Active helicopter operation, including all planned distribution stops. */
+export interface FlightState {
+  id: string;
+  helicopter_id: string;
+  status: "approaching" | "in_flight" | "returning";
+  unit_ids: string[];
+  onboard_ids: string[];
+  origin_id: string;
+  destination_id: string;
+  route: string[];
+  next_vertex_id: string | null;
+  arrival_time: number | null;
+  planned_tower_ids: string[];
+  x: number;
+  y: number;
 }
 
 /** Why a group travels over GE. */
@@ -194,13 +269,22 @@ export interface SimulationState {
   base_id: string;
   budget: BudgetState;
   rewards: number;
+  /** Waves completely destroyed so far. */
+  waves_defeated: number;
   convoy: ConvoyState;
   towers: TowerState[];
+  tower_settings: TowerSettingsState;
+  /** Candidates proposed by the tower plan (point 4); only a suggestion. */
+  suggested_tower_ids: string[];
   soldiers: RosterSoldier[];
   engineers: EngineerState[];
+  soldier_purchase_costs: SoldierPurchaseCostsState;
   bridges: BridgeState[];
   repairs: RepairSettings;
+  helicopter_settings: HelicopterSettingsState;
   trips: TripState[];
+  helicopters: HelicopterState[];
+  flights: FlightState[];
   /** Entries produced by the last advance. */
   new_log: LogEntry[];
   /** Latest entries of the whole log. */

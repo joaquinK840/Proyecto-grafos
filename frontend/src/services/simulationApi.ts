@@ -9,6 +9,14 @@ export interface TransportOrder {
   soldierIds: string[];
 }
 
+/** A helicopter operation. The backend reserves the full distribution plan. */
+export interface FlightOrder {
+  helicopterId: string;
+  originId: string;
+  destinationId: string;
+  soldierIds: string[];
+}
+
 /** HTTP calls for the confrontation driven by the logical clock. */
 export const simulationApi = {
   /** Create (or restart) the confrontation from the loaded scenario. */
@@ -46,6 +54,22 @@ export const simulationApi = {
   recruitEngineer: () => request<SimulationState>("/simulation/engineers", { method: "POST" }),
 
   /**
+   * Build a tower on a GE candidate, paying ``tower_cost`` (setup or during
+   * the game). A non-candidate, an occupied position or the limit K answer
+   * 409 with the reason.
+   *
+   * @param vertexId GE tower candidate chosen by the player.
+   */
+  buildTower: (vertexId: string) =>
+    request<SimulationState>("/simulation/towers", {
+      method: "POST",
+      body: JSON.stringify({ vertex_id: vertexId }),
+    }),
+
+  /** Buy a helicopter from the fleet configured by the scenario. */
+  recruitHelicopter: () => request<SimulationState>("/simulation/helicopters", { method: "POST" }),
+
+  /**
    * Order a ground transport (point 7). A rejected order answers 409 with
    * the reason and does not change the state.
    *
@@ -58,6 +82,18 @@ export const simulationApi = {
         origin_id: order.originId,
         destination_id: order.destinationId,
         mode: order.mode,
+        soldier_ids: order.soldierIds,
+      }),
+    }),
+
+  /** Order a flight, including the empty approach and return to base. */
+  orderFlight: (order: FlightOrder) =>
+    request<SimulationState>("/simulation/flights", {
+      method: "POST",
+      body: JSON.stringify({
+        helicopter_id: order.helicopterId,
+        origin_id: order.originId,
+        destination_id: order.destinationId,
         soldier_ids: order.soldierIds,
       }),
     }),

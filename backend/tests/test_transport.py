@@ -1,5 +1,3 @@
-﻿import json
-import pathlib
 import unittest
 
 from backend.core.arista.GE.travel_mode import TravelMode
@@ -9,27 +7,14 @@ from backend.core.traslado.transport_errors import TransportRejectedError
 from backend.core.traslado.trip_status import TripStatus
 from backend.core.tropa.soldier_status import SoldierStatus
 from backend.core.tropa.soldier_type import SoldierType
-from backend.repository.scenario_repository import ScenarioRepository
-from backend.repository.simulation_repository import SimulationRepository
-from backend.schemas.scenario_schema import ScenarioPayload
-from backend.service.scenario.scenario import ScenarioService
-from backend.service.simulation.simulation import SimulationService
+from backend.tests.support import create_with_towers, find_edge, fund_towers, kinds_of, read_scenario, simulation_service
 
-SCENARIOS_DIR = pathlib.Path(__file__).resolve().parents[2] / "scenarios"
 FOOT, MOTO = TravelMode.FOOT, TravelMode.MOTO
 
 
 def complete_simulation():
-    """New confrontation over ejemplo-completo.json (towers T1, T3, T2, T4; budget 1500)."""
-    scenarios = ScenarioRepository()
-    data = json.loads((SCENARIOS_DIR / "ejemplo-completo.json").read_text(encoding="utf-8"))
-    ScenarioService(scenarios).load(ScenarioPayload.model_validate(data))
-    return SimulationService(scenarios, SimulationRepository()).create()
-
-
-def kinds_of(entries) -> list:
-    """Return the kinds of some log entries."""
-    return [entry.kind for entry in entries]
+    """New confrontation over ejemplo-completo.json (towers T1, T3, T2, T4 built; 1500 left)."""
+    return create_with_towers(simulation_service(fund_towers(read_scenario())))
 
 
 class GroundRouteTests(unittest.TestCase):
@@ -72,7 +57,7 @@ class TransportRequestTests(unittest.TestCase):
             simulation.get_budget().get_available(),
             [(s.get_id(), s.get_status(), s.get_location_id()) for s in simulation.get_soldiers()],
             [(t.get_id(), t.get_reservations(), len(t.get_occupants())) for t in simulation.get_towers()],
-            len(simulation.get_trips()), len(simulation.get_log()), simulation.get_clock().pending(),
+            len(simulation.get_trips().all()), len(simulation.get_log()), simulation.get_clock().pending(),
         )
 
     def assert_rejected(self, *request):
@@ -94,9 +79,22 @@ class TransportRequestTests(unittest.TestCase):
         self.assert_rejected("B", "ZZ", FOOT, ["infantry-01"])     # destination does not exist
         self.assert_rejected("QQ", "T1", FOOT, ["infantry-01"])    # origin does not exist
         self.assert_rejected("B", "B", FOOT, ["infantry-01"])      # same position
-        self.assert_rejected("B", "X1", FOOT, ["infantry-01"])     # no route
         self.assert_rejected("P1", "T1", FOOT, ["infantry-01"])    # soldier is not at P1
         self.assert_rejected("B", "T1", FOOT, ["ghost-01"])        # unknown soldier
+        for edge_id in ("e05", "e09", "e12", "e19"):               # T1 cut off
+            find_edge(self.simulation.get_elevated(), edge_id).disable()
+        self.assert_rejected("B", "T1", FOOT, ["infantry-01"])     # no route
+
+    def test_only_built_towers_are_destinations(self):
+        for destination in ("P1", "H1", "T5", "X1"):  # transit, heliport, free candidates
+            with self.subTest(destination=destination):
+                self.assert_rejected("B", destination, FOOT, ["infantry-01"])
+        self.simulation.order_transport("B", "T1", MOTO, ["infantry-01"])
+        self.simulation.start()
+        self.simulation.advance(5)                    # infantry-01 is in T1
+        self.assert_rejected("T1", "B", MOTO, ["infantry-01"])  # the base is not a tower either
+        with self.assertRaisesRegex(TransportRejectedError, "P1 is not a built tower"):
+            self.simulation.order_transport("T1", "P1", FOOT, ["infantry-01"])
 
     def test_capacity_counts_reservations(self):
         self.simulation.order_transport("B", "T1", MOTO, ["infantry-01", "infantry-02"])
@@ -106,7 +104,7 @@ class TransportRequestTests(unittest.TestCase):
         self.assert_rejected("B", "T1", FOOT, ["infantry-04"])  # 0 occupants + 3 reservations
 
     def test_a_soldier_in_transit_is_not_available(self):
-        self.simulation.order_transport("B", "P1", FOOT, ["infantry-01"])
+        self.simulation.order_transport("B", "T2", FOOT, ["infantry-01"])
         self.assert_rejected("B", "T1", FOOT, ["infantry-01"])
 
     def test_order_records_route_and_estimated_arrival(self):
@@ -114,7 +112,7 @@ class TransportRequestTests(unittest.TestCase):
         entry = self.simulation.get_log()[-1]
         self.assertEqual(entry.kind, LogKind.TRANSPORT_ORDERED)
         self.assertEqual((entry.data["route"], entry.data["arrival_time"]), (["B", "P1", "T2"], 14))
-        self.assertTrue(entry.data["tower_reserved"])
+        self.assertEqual(self.simulation.find_tower("T2").get_reservations(), ["infantry-01"])
 
 
 class TransportFlowTests(unittest.TestCase):
@@ -141,14 +139,15 @@ class TransportFlowTests(unittest.TestCase):
         self.simulation.order_transport("B", "T1", MOTO, [soldier.get_id()])
         self.simulation.start()
         self.simulation.advance(5.0)
-        self.simulation.order_transport("T1", "B", MOTO, [soldier.get_id()])
+        self.simulation.order_transport("T1", "T2", FOOT, [soldier.get_id()])  # e09, 6 s
         tower = self.simulation.find_tower("T1")
         self.assertEqual((tower.get_occupants(), tower.free_capacity()), ([], 3))
         self.assertEqual(soldier.get_status(), SoldierStatus.IN_TRANSIT)
         self.assertEqual(self.simulation.get_log()[-1].data["left_towers"], ["T1"])
         entries = self.simulation.advance(5.0)
         self.assertNotIn(LogKind.ATTACK, kinds_of(entries))
-        self.assertEqual((soldier.get_status(), soldier.get_location_id()), (SoldierStatus.AT_BASE, "B"))
+        self.simulation.advance(1.0)
+        self.assertEqual((soldier.get_status(), soldier.get_tower_id()), (SoldierStatus.IN_TOWER, "T2"))
 
     def test_position_is_interpolated_on_the_edge(self):
         soldier = self.simulation.recruit_soldier(SoldierType.INFANTRY)
@@ -156,16 +155,6 @@ class TransportFlowTests(unittest.TestCase):
         self.simulation.start()
         self.simulation.advance(2.5)  # half of e19: B (8, 6) -> T1 (14, 26)
         self.assertEqual(trip.position(self.simulation.get_time()), (11, 16))
-
-    def test_stop_at_a_position_and_leave_from_it(self):
-        soldier = self.simulation.recruit_soldier(SoldierType.INFANTRY)
-        self.simulation.order_transport("B", "P1", FOOT, [soldier.get_id()])  # 6 s
-        self.simulation.start()
-        self.simulation.advance(6)
-        self.assertEqual((soldier.get_status(), soldier.get_location_id()), (SoldierStatus.AT_POSITION, "P1"))
-        self.assertEqual(self.simulation.get_trips(), [])
-        trip = self.simulation.order_transport("P1", "T1", FOOT, [soldier.get_id()])
-        self.assertEqual(trip.get_route_ids(), ["P1", "T1"])
 
     def test_reroutes_from_the_next_vertex_when_an_edge_falls(self):
         soldier = self.simulation.recruit_soldier(SoldierType.INFANTRY)
@@ -191,27 +180,27 @@ class TransportFlowTests(unittest.TestCase):
 
     def test_stalls_without_route_and_resumes_when_connectivity_returns(self):
         soldier = self.simulation.recruit_soldier(SoldierType.INFANTRY)
-        trip = self.simulation.order_transport("B", "T5", FOOT, [soldier.get_id()])  # B-T1-T5
-        self.assertEqual(trip.get_route_ids(), ["B", "T1", "T5"])
+        trip = self.simulation.order_transport("B", "T2", FOOT, [soldier.get_id()])  # B-P1-T2
+        self.assertEqual(trip.get_route_ids(), ["B", "P1", "T2"])
         self.simulation.start()
-        self.edge("e12").disable()  # T1-T5
-        self.edge("e13").disable()  # T5-P4: T5 is now isolated
-        entries = self.simulation.advance(12)  # reaches T1 at 12
+        for edge_id in ("e06", "e09", "e10"):  # P1-T2, T1-T2, T2-T3: T2 is now isolated
+            self.edge(edge_id).disable()
+        entries = self.simulation.advance(6)  # reaches P1 at 6
         self.assertEqual(kinds_of(entries)[-1], LogKind.TRANSPORT_STALLED)
-        self.assertEqual((trip.get_status(), trip.position(12)), (TripStatus.STALLED, (14, 26)))
+        self.assertEqual((trip.get_status(), trip.position(6)), (TripStatus.STALLED, (22, 8)))
         self.assertEqual(self.simulation.retry_stalled_trips(), [])  # still no route
 
         self.simulation.advance(1)
-        self.edge("e12").enable()
+        self.edge("e06").enable()
         self.assertEqual(self.simulation.retry_stalled_trips(), [trip])
         self.assertEqual(self.simulation.get_log()[-1].kind, LogKind.TRANSPORT_RESUMED)
-        self.assertEqual(trip.get_estimated_arrival(), 21)  # resumed at 13, e12 takes 8 s
+        self.assertEqual(trip.get_estimated_arrival(), 15)  # resumed at 7, e06 takes 8 s
         self.simulation.advance(8)  # (the undefended convoy only exits at 22.5)
-        self.assertEqual((soldier.get_status(), soldier.get_location_id()), (SoldierStatus.AT_POSITION, "T5"))
+        self.assertEqual((soldier.get_status(), soldier.get_tower_id()), (SoldierStatus.IN_TOWER, "T2"))
 
     def edge(self, edge_id: str):
         """Return a GE edge of the scenario by id."""
-        return next(e for e in self.simulation.get_elevated().get_edges() if e.get_id() == edge_id)
+        return find_edge(self.simulation.get_elevated(), edge_id)
 
 
 if __name__ == "__main__":

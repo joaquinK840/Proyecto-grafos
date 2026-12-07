@@ -20,7 +20,9 @@ class SoldierRosterResponse(BaseModel):
         type: specialty.
         status: at_base, at_position, in_transit or in_tower.
         location_id: GE vertex where it stands (None in transit).
-        trip_id: transport it belongs to (None when not in transit).
+        trip_id: ground transport it belongs to (None otherwise).
+        flight_id: helicopter operation that booked or carries it (None
+            otherwise).
     """
 
     id: str
@@ -28,14 +30,17 @@ class SoldierRosterResponse(BaseModel):
     status: str
     location_id: Optional[str]
     trip_id: Optional[str]
+    flight_id: Optional[str]
 
     @classmethod
-    def from_entity(cls, soldier: Soldier, trip_id: Optional[str]) -> "SoldierRosterResponse":
+    def from_entity(cls, soldier: Soldier, trip_id: Optional[str],
+                    flight_id: Optional[str]) -> "SoldierRosterResponse":
         """Build the response from a core soldier.
 
         Receives:
             soldier: Soldier.
             trip_id: id of its active transport, or None.
+            flight_id: id of its helicopter operation, or None.
         Returns:
             SoldierRosterResponse: serializable representation.
         """
@@ -45,4 +50,5 @@ class SoldierRosterResponse(BaseModel):
             status=soldier.get_status().value,
             location_id=soldier.get_location_id(),
             trip_id=trip_id,
+            flight_id=flight_id,
         )

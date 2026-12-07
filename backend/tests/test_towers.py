@@ -2,7 +2,6 @@ import json
 import pathlib
 import unittest
 
-from backend.core.torre.funciones.build_towers import build_towers
 from backend.core.torre.tower import Tower
 from backend.core.torre.tower_errors import SoldierNotInTowerError, TowerCapacityError
 from backend.core.tropa.soldier import Soldier
@@ -14,7 +13,9 @@ from backend.core.vertice.GM.vertexGM import VertexGM
 from backend.repository.scenario_repository import ScenarioRepository
 from backend.schemas.scenario_schema import ScenarioPayload
 from backend.service.elevated_graph.elevated_graph import ElevatedGraphService
+from backend.repository.simulation_repository import SimulationRepository
 from backend.service.scenario.scenario import ScenarioService
+from backend.service.simulation.simulation import SimulationService
 from backend.tests.combat_fixtures import make_tower
 
 SCENARIOS_DIR = pathlib.Path(__file__).resolve().parents[2] / "scenarios"
@@ -79,20 +80,20 @@ class TowerCapacityTests(unittest.TestCase):
             self.tower.leave("a")
 
 
-class BuildTowersTests(unittest.TestCase):
-    """Towers come from the plan and keep its order."""
+class SuggestedTowersTests(unittest.TestCase):
+    """The plan of point 4 is only a suggestion for the player."""
 
-    def test_towers_follow_the_plan(self):
+    def test_the_simulation_suggests_the_plan_and_starts_without_towers(self):
         repository = ScenarioRepository()
         data = json.loads((SCENARIOS_DIR / "ejemplo-completo.json").read_text(encoding="utf-8"))
         ScenarioService(repository).load(ScenarioPayload.model_validate(data))
         plan = ElevatedGraphService(repository).plan_towers()
 
-        towers = build_towers(plan)
+        simulation = SimulationService(repository, SimulationRepository()).create()
 
-        self.assertEqual([t.get_id() for t in towers], [s.vertex.get_id() for s in plan.get_towers()])
-        self.assertTrue(all(t.free_capacity() == 3 for t in towers))
-
+        self.assertEqual(simulation.get_suggested_tower_ids(), plan.get_tower_ids())
+        self.assertEqual(plan.get_tower_ids(), ["T1", "T3", "T2", "T4"])
+        self.assertEqual(simulation.get_towers(), [])
 
 if __name__ == "__main__":
     unittest.main()

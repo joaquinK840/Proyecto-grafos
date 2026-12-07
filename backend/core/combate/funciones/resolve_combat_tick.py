@@ -1,15 +1,13 @@
 if __package__.startswith("backend."):
-    from ..attack_event import AttackEvent
     from ..combat_report import CombatReport
-    from .effective_range import effective_range
-    from .is_in_range import is_in_range
+    from .apply_attack import apply_attack
     from .select_targets import select_targets
+    from .soldier_reaches import soldier_reaches
 else:
-    from core.combate.attack_event import AttackEvent
     from core.combate.combat_report import CombatReport
-    from core.combate.funciones.effective_range import effective_range
-    from core.combate.funciones.is_in_range import is_in_range
+    from core.combate.funciones.apply_attack import apply_attack
     from core.combate.funciones.select_targets import select_targets
+    from core.combate.funciones.soldier_reaches import soldier_reaches
 
 
 def resolve_combat_tick(towers, enemies, target_position: tuple, now: float,
@@ -46,48 +44,12 @@ def resolve_combat_tick(towers, enemies, target_position: tuple, now: float,
         for soldier in sorted(tower.get_occupants(), key=lambda item: item.get_id()):
             alive = [unit for unit in enemies if unit.is_alive()]
             if not alive:
-                return CombatReport(now, events)
+                return CombatReport(events)
             if not soldier.can_attack(now):
                 continue
-            stats = soldier.get_stats()
-            reach = effective_range(stats.base_range, tower.get_height(), beta)
-            if not is_in_range(tower.get_position(), target_position, reach):
+            if not soldier_reaches(tower, soldier, target_position, beta):
                 continue
-            events.append(_attack(tower, soldier, select_targets(stats.targeting, alive), now))
-    return CombatReport(now, events)
+            targets = select_targets(soldier.get_stats().targeting, alive)
+            events.append(apply_attack(tower, soldier, targets, now))
+    return CombatReport(events)
 
-
-def _attack(tower, soldier, targets: list, now: float) -> AttackEvent:
-    """Apply one soldier's attack to its targets.
-
-    Receives:
-        tower: tower of the soldier.
-        soldier: attacking Soldier.
-        targets: machines to hit, in order.
-        now: time of the attack.
-    Returns:
-        AttackEvent: record of the attack.
-    How it works:
-        Each target receives the soldier damage; the machines destroyed by
-        this hit and their rewards are collected, then the soldier's
-        cooldown is started.
-    """
-    damage = soldier.get_stats().damage
-    killed = []
-    reward = 0
-    for unit in targets:
-        gained = unit.receive_damage(damage)
-        if not unit.is_alive():
-            killed.append(unit.get_id())
-            reward += gained
-    soldier.register_attack(now)
-    return AttackEvent(
-        time=now,
-        tower_id=tower.get_id(),
-        soldier_id=soldier.get_id(),
-        soldier_type=soldier.get_type(),
-        target_ids=tuple(unit.get_id() for unit in targets),
-        damage=damage,
-        killed_ids=tuple(killed),
-        reward=reward,
-    )

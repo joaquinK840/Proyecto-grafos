@@ -15,8 +15,7 @@ class EnemyUnit:
 
     Each machine has its own identity and current resistance (point 6);
     the fixed values of its type come from ``ENEMY_CATALOG``. The position
-    and route are shared by the whole formation and belong to the convoy
-    (point 6, not modeled yet).
+    and route are shared by the whole formation and belong to `Convoy`.
 
     Identifiers should be generated with zero padding (``tank-01``) so the
     "order of identification" used for ties matches lexicographic order.

@@ -1,5 +1,4 @@
 from dataclasses import dataclass
-from typing import Optional
 
 
 @dataclass(frozen=True)
@@ -14,8 +13,7 @@ class TransportRequest:
         origin: VertexGE where the soldiers are now.
         destination: VertexGE where they go.
         soldiers: Soldier list to move (1 on foot, 1 or 2 by motorcycle).
-        tower: built Tower at the destination, or None if the destination
-            is not a tower (then no capacity is needed).
+        tower: built Tower at the destination (transports only go to towers).
         route: PathResult of the fastest route for that mode.
     """
 
@@ -23,5 +21,5 @@ class TransportRequest:
     origin: object
     destination: object
     soldiers: list
-    tower: Optional[object]
+    tower: object
     route: object

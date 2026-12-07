@@ -5,15 +5,19 @@ from pydantic import BaseModel
 if __package__.startswith("backend."):
     from ..core.convoy.convoy import Convoy
     from .enemy_unit_state_schema import EnemyUnitStateResponse
+    from .wave_composition_schema import WaveCompositionResponse
 else:
     from core.convoy.convoy import Convoy
     from schemas.enemy_unit_state_schema import EnemyUnitStateResponse
+    from schemas.wave_composition_schema import WaveCompositionResponse
 
 
 class ConvoyStateResponse(BaseModel):
-    """API representation of the enemy formation at a given time.
+    """API representation of the current enemy wave at a given time.
 
     Attributes:
+        wave: number of the current wave (1, 2, ...).
+        next_wave: machines the next wave will bring.
         status: at_vertex or in_corridor.
         x, y: shared position of the formation.
         current_vertex: last intersection reached.
@@ -26,6 +30,8 @@ class ConvoyStateResponse(BaseModel):
         units: every machine with its resistance.
     """
 
+    wave: int
+    next_wave: WaveCompositionResponse
     status: str
     x: float
     y: float
@@ -39,13 +45,15 @@ class ConvoyStateResponse(BaseModel):
     units: list[EnemyUnitStateResponse]
 
     @classmethod
-    def from_entity(cls, convoy: Convoy, now: float, last_decision) -> "ConvoyStateResponse":
+    def from_entity(cls, convoy: Convoy, now: float, last_decision,
+                    next_wave: dict) -> "ConvoyStateResponse":
         """Build the response from the core convoy.
 
         Receives:
             convoy: Convoy.
             now: current logical time (for the interpolated position).
             last_decision: last NavigationDecision, or None.
+            next_wave: ``wave_composition`` of the next wave.
         Returns:
             ConvoyStateResponse: serializable representation.
         """
@@ -53,6 +61,8 @@ class ConvoyStateResponse(BaseModel):
         previous = convoy.get_previous_vertex()
         corridor = convoy.get_corridor()
         return cls(
+            wave=convoy.get_wave(),
+            next_wave=WaveCompositionResponse.from_entity(next_wave),
             status=convoy.get_status().value,
             x=x,
             y=y,

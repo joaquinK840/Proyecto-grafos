@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { simulationApi, type TransportOrder } from "../services/simulationApi";
+import { simulationApi, type FlightOrder, type TransportOrder } from "../services/simulationApi";
 import type { ScenarioSummary } from "../types/scenario";
-import type { LogEntry, SimulationState, SoldierType } from "../types/simulation";
+import type { LogEntry, SimulationState, SoldierType } from "../types/simulation";
+import { errorMessage } from "../services/errorMessage";
 
 /** Real milliseconds between two automatic advances while playing. */
 const FRAME_MS = 250;
@@ -58,7 +59,7 @@ export function useSimulation(summary: ScenarioSummary | null) {
         if (next.status !== "running") setIsPlaying(false);
       } catch (cause) {
         setIsPlaying(false);
-        setError(cause instanceof Error ? cause.message : "No se pudo completar la acción.");
+        setError(errorMessage(cause, "No se pudo completar la acción."));
       } finally {
         setIsBusy(false);
       }
@@ -132,6 +133,10 @@ export function useSimulation(summary: ScenarioSummary | null) {
     recruit: (soldierType: SoldierType) => apply(() => simulationApi.recruit(soldierType), "append"),
     /** Buy an engineer; the purchase (and a crew dispatch, if any) is appended to the log. */
     recruitEngineer: () => apply(() => simulationApi.recruitEngineer(), "append"),
+    /** Buy a helicopter configured by the current scenario. */
+    recruitHelicopter: () => apply(() => simulationApi.recruitHelicopter(), "append"),
+    /** Build (and pay) a tower on a GE candidate; the entry is appended to the log. */
+    buildTower: (vertexId: string) => apply(() => simulationApi.buildTower(vertexId), "append"),
     /**
      * Order a ground transport.
      *
@@ -141,6 +146,16 @@ export function useSimulation(summary: ScenarioSummary | null) {
       let accepted = false;
       await apply(async () => {
         const next = await simulationApi.orderTransport(order);
+        accepted = true;
+        return next;
+      }, "append");
+      return accepted;
+    },
+    /** Order an aircraft flight. */
+    orderFlight: async (order: FlightOrder) => {
+      let accepted = false;
+      await apply(async () => {
+        const next = await simulationApi.orderFlight(order);
         accepted = true;
         return next;
       }, "append");

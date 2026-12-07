@@ -33,13 +33,14 @@ export function linkClassName(
  */
 export function nodeClassName(
   tone: NodeTone,
-  options: { selected?: boolean; dimmed?: boolean } = {},
+  options: { selected?: boolean; dimmed?: boolean; suggested?: boolean } = {},
 ): string {
   return [
     "graph-node",
     `node-${tone}`,
     options.selected ? "is-selected" : "",
     options.dimmed ? "is-dimmed" : "",
+    options.suggested ? "is-suggested" : "",
   ]
     .filter(Boolean)
     .join(" ");

@@ -1,5 +1,6 @@
 import { useRef, useState, type ChangeEvent } from "react";
 import { FileUp, LoaderCircle } from "lucide-react";
+import { errorMessage } from "../../services/errorMessage";
 
 interface ScenarioLoadButtonProps {
   /** Sends the parsed JSON to the backend; must throw if it is rejected. */
@@ -42,7 +43,7 @@ export function ScenarioLoadButton({ onLoad, onError }: ScenarioLoadButtonProps)
       }
       await onLoad(payload);
     } catch (cause) {
-      const reason = cause instanceof Error ? cause.message : "No se pudo cargar el escenario.";
+      const reason = errorMessage(cause, "No se pudo cargar el escenario.");
       onError(`No se cargó el escenario. ${reason}`);
     } finally {
       setIsLoading(false);

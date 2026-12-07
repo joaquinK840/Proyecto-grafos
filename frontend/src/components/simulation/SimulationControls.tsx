@@ -1,5 +1,5 @@
 import { Pause, Play, RotateCcw, StepForward } from "lucide-react";
-import { RESULT_LABELS } from "../../presentation/simulationLog";
+import { RESULT_LABELS } from "../../presentation/simulationStatus";
 import { formatSeconds } from "../../presentation/formatters";
 import type { SimulationState } from "../../types/simulation";
 
@@ -17,7 +17,9 @@ interface SimulationControlsProps {
 }
 
 /**
- * Clock and playback controls of the confrontation.
+ * Playback controls of the confrontation: play/pause, step, restart,
+ * speed, status and a bar with the time used of the resistance limit (the
+ * elapsed mm:ss is shown by ``MatchCounters`` above the plane).
  *
  * Play starts the logical clock if it is still in setup. The speed only
  * changes how many logical seconds are requested per frame; the clock
@@ -83,10 +85,7 @@ export function SimulationControls({
             </button>
           ))}
         </div>
-        <span className="ml-auto text-sm tabular-nums text-slate-200">
-          t = {formatSeconds(state.time)} / {formatSeconds(state.time_limit)}
-        </span>
-        <span className={`status-pill ${finished ? "is-off" : "is-ok"}`}>{RESULT_LABELS[state.status]}</span>
+        <span className={`status-pill ml-auto ${finished ? "is-off" : "is-ok"}`}>{RESULT_LABELS[state.status]}</span>
       </div>
       <div className="coverage-bar mt-3" role="progressbar" aria-label="Tiempo transcurrido" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
         <span style={{ width: `${progress * 100}%` }} />

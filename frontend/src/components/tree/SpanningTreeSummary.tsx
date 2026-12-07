@@ -1,7 +1,8 @@
 import { Footprints, Bike } from "lucide-react";
-import { formatNumber, formatSeconds } from "../../presentation/formatters";
+import { formatNumber, formatSeconds, formatRoute } from "../../presentation/formatters";
 import { treePath } from "../../presentation/treePath";
-import type { SpanningTree, TravelMode } from "../../types/spanningTree";
+import type { TravelMode } from "../../types/simulation";
+import type { SpanningTree } from "../../types/spanningTree";
 import { Notice } from "../ui/Notice";
 import { Panel } from "../ui/Panel";
 
@@ -89,7 +90,7 @@ export function SpanningTreeSummary({
                   <p className="text-xs uppercase tracking-wider text-slate-400">
                     Camino base → {selectedId}
                   </p>
-                  <p className="mt-1 font-medium text-fuchsia-200">{path.vertexIds.join(" → ")}</p>
+                  <p className="mt-1 font-medium text-fuchsia-200">{formatRoute(path.vertexIds)}</p>
                   <p className="mt-1 text-xs text-slate-400">
                     D_T(B, {selectedId}) = {formatSeconds(tree.distances[selectedId ?? ""])}
                   </p>

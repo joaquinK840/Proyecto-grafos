@@ -1,97 +1,135 @@
 if __package__.startswith("backend."):
+    from .combat_schedule import CombatSchedule
+    from .id_sequence import IdSequence
     from .logical_clock import LogicalClock
-    from .log_entry import LogEntry
     from .simulation_errors import SimulationStateError
+    from .simulation_log import SimulationLog
     from .simulation_status import SimulationStatus
     from ..arista.GE.travel_mode import TravelMode
-    from ..estructurasAux.queue.queue import queue
+    from ..estructurasAux.registry.registry import Registry
+    from ..helicoptero.fleet import Fleet
+    from ..helicoptero.helicopter_settings import HelicopterSettings
+    from ..oleada.funciones.build_wave_convoy import build_wave_convoy
+    from ..oleada.wave_rules import WaveRules
+    from ..reparacion.repair_board import RepairBoard
     from ..reparacion.repair_settings import RepairSettings
+    from ..torre.tower_settings import TowerSettings
+    from ..tropa.soldier_purchase_costs import SoldierPurchaseCosts
     from ..tropa.soldier_type import SoldierType
+    from .funciones.build_tower import build_tower
+    from .funciones.recruit_helicopter import recruit_helicopter
     from .funciones.recruit_engineer import recruit_engineer
     from .funciones.recruit_soldier import recruit_soldier
     from .funciones.order_transport import order_transport
+    from .funciones.order_flight import order_flight
     from .funciones.retry_stalled_trips import retry_stalled_trips
     from .funciones.start_simulation import start_simulation
     from .funciones.advance_simulation import advance_simulation
     from ...utils.number_validator import validate_non_negative, validate_positive
 else:
+    from core.simulacion.combat_schedule import CombatSchedule
+    from core.simulacion.id_sequence import IdSequence
     from core.simulacion.logical_clock import LogicalClock
-    from core.simulacion.log_entry import LogEntry
     from core.simulacion.simulation_errors import SimulationStateError
+    from core.simulacion.simulation_log import SimulationLog
     from core.simulacion.simulation_status import SimulationStatus
     from core.arista.GE.travel_mode import TravelMode
-    from core.estructurasAux.queue.queue import queue
+    from core.estructurasAux.registry.registry import Registry
+    from core.helicoptero.fleet import Fleet
+    from core.helicoptero.helicopter_settings import HelicopterSettings
+    from core.oleada.funciones.build_wave_convoy import build_wave_convoy
+    from core.oleada.wave_rules import WaveRules
+    from core.reparacion.repair_board import RepairBoard
     from core.reparacion.repair_settings import RepairSettings
+    from core.torre.tower_settings import TowerSettings
+    from core.tropa.soldier_purchase_costs import SoldierPurchaseCosts
     from core.tropa.soldier_type import SoldierType
+    from core.simulacion.funciones.build_tower import build_tower
+    from core.simulacion.funciones.recruit_helicopter import recruit_helicopter
     from core.simulacion.funciones.recruit_engineer import recruit_engineer
     from core.simulacion.funciones.recruit_soldier import recruit_soldier
     from core.simulacion.funciones.order_transport import order_transport
+    from core.simulacion.funciones.order_flight import order_flight
     from core.simulacion.funciones.retry_stalled_trips import retry_stalled_trips
     from core.simulacion.funciones.start_simulation import start_simulation
     from core.simulacion.funciones.advance_simulation import advance_simulation
     from utils.number_validator import validate_non_negative, validate_positive
 
+# States where the player can still buy units and give orders.
+_EDITABLE = (SimulationStatus.SETUP, SimulationStatus.RUNNING)
+
 
 class Simulation:
-    """Live state of one confrontation, driven by the logical clock (point 11).
+    """One confrontation driven by the logical clock (point 11).
 
-    It owns the maze, its own copy of the elevated graph (bridges wear down
-    and are rebuilt here, never in the loaded scenario), the built towers
-    (with their soldiers), every bought soldier and engineer, the active
-    trips, the repair queue and jobs, the convoy, the budget, the scenario
-    coefficients, the clock with its agenda, the state, the rewards earned
-    and the log. It only stores data; every operation is delegated to
-    ``simulacion/funciones``.
+    It owns the world (maze, its own copy of GE, the towers built by the
+    player and the current enemy wave), the clock and the state of the game, the scenario coefficients
+    and the confrontation log, and it composes one collaborator per concern
+    instead of holding their data itself:
+        - ``Budget``: available, reserved and earned money;
+        - soldiers and ground trips: one ``Registry`` each;
+        - ``RepairBoard``: engineers, repair queue and repair jobs;
+        - ``Fleet``: helicopters and flights;
+        - ``IdSequence``: ids of everything created during the game;
+        - ``CombatSchedule``: times of the combat updates;
+        - ``SimulationLog``: what happened and why.
+    Every operation is delegated to ``simulacion/funciones``.
     """
 
-    def __init__(self, maze, elevated, towers: list, convoy, budget, alpha: float, beta: float,
-                 combat_interval: float, time_limit: float,
-                 repairs: RepairSettings = RepairSettings()):
+    def __init__(self, maze, elevated, budget, alpha: float, beta: float,
+                 combat_interval: float, time_limit: float, repairs: RepairSettings,
+                 helicopter_settings: HelicopterSettings, soldier_costs: SoldierPurchaseCosts,
+                 tower_settings: TowerSettings, wave_rules: WaveRules,
+                 suggested_tower_ids: list):
         """Create a confrontation in SETUP state (clock stopped at 0).
 
         Receives:
             maze: GraphGM where the convoy moves.
             elevated: GraphGE of this confrontation (it has the base).
-            towers: Tower list built from the plan (they never move).
-            convoy: Convoy at the maze entry.
             budget: Budget with the initial amount of the scenario.
             alpha: α >= 0 of the danger weight.
             beta: β >= 0 of the effective range.
             combat_interval: seconds between combat updates (> 0).
             time_limit: seconds until victory by resistance (> 0).
             repairs: RepairSettings (rebuild time, crew size, engineer cost).
+            helicopter_settings: HelicopterSettings of the fleet.
+            soldier_costs: SoldierPurchaseCosts of each specialty.
+            tower_settings: TowerSettings (cost and limit K of the towers).
+            wave_rules: WaveRules of the enemy waves.
+            suggested_tower_ids: positions proposed by the tower plan of
+                point 4 (only a suggestion: no tower is built for free).
         Returns:
             None.
+        How it works:
+            The confrontation starts without towers and with wave 1
+            already at the maze entry, so the player sees what is coming.
         Raises:
             TypeError / ValueError: if a coefficient is out of its domain.
         """
         self._maze = maze
         self._elevated = elevated
-        self._towers = list(towers)
-        self._convoy = convoy
+        self._towers = []
+        self._tower_settings = tower_settings
+        self._suggested_tower_ids = list(suggested_tower_ids)
+        self._wave_rules = wave_rules
+        self._convoy = build_wave_convoy(wave_rules, 1, maze.get_entry())
         self._budget = budget
         self._alpha = validate_non_negative(alpha, "alpha")
         self._beta = validate_non_negative(beta, "beta")
-        self._combat_interval = validate_positive(combat_interval, "combat_interval")
         self._time_limit = validate_positive(time_limit, "time_limit")
+        self._soldier_costs = soldier_costs
         self._clock = LogicalClock()
+        self._combat = CombatSchedule(combat_interval)
         self._status = SimulationStatus.SETUP
-        self._rewards = 0
-        self._log = []
+        self._log = SimulationLog()
+        self._ids = IdSequence()
+        self._soldiers = Registry("soldier")
+        self._trips = Registry("trip")
+        self._repairs = RepairBoard(repairs)
+        self._fleet = Fleet(helicopter_settings)
         self._last_decision = None
-        self._combat_index = 0
-        self._soldier_counters = {}
-        self._soldiers = {}
-        self._trips = {}
-        self._trip_counter = 0
-        self._repairs = repairs
-        self._engineers = {}
-        self._repair_queue = queue()
-        self._jobs = {}
-        self._engineer_counter = 0
-        self._job_counter = 0
 
-    # ----- queries -----
+    # ----- world -----
 
     def get_maze(self):
         """Return the maze GM.
@@ -103,7 +141,7 @@ class Simulation:
         return self._maze
 
     def get_elevated(self):
-        """Return the elevated graph GE.
+        """Return the elevated graph GE of this confrontation.
 
         Receives: nothing.
         Returns:
@@ -111,126 +149,73 @@ class Simulation:
         """
         return self._elevated
 
-    def get_budget(self):
-        """Return the budget of the confrontation.
+    def get_base(self):
+        """Return the GE base, where every bought unit appears.
 
         Receives: nothing.
         Returns:
-            Budget: available and reserved money.
+            VertexGE: the base.
         """
-        return self._budget
-
-    def get_soldiers(self) -> list:
-        """Return every bought soldier.
-
-        Receives: nothing.
-        Returns:
-            list[Soldier]: in purchase order (at the base, at a position,
-            in transit or in a tower).
-        """
-        return list(self._soldiers.values())
-
-    def get_soldier_registry(self) -> dict:
-        """Return the bought soldiers by id.
-
-        Receives: nothing.
-        Returns:
-            dict[str, Soldier]: copy of the registry, for O(1) lookups.
-        """
-        return dict(self._soldiers)
-
-    def get_repair_settings(self) -> RepairSettings:
-        """Return the reconstruction rules of the scenario.
-
-        Receives: nothing.
-        Returns:
-            RepairSettings: rebuild time, crew size and engineer cost.
-        """
-        return self._repairs
-
-    def get_engineers(self) -> list:
-        """Return every bought engineer.
-
-        Receives: nothing.
-        Returns:
-            list[Engineer]: in purchase order.
-        """
-        return list(self._engineers.values())
-
-    def get_repair_queue(self):
-        """Return the FIFO queue of destroyed bridges waiting for a crew.
-
-        Receives: nothing.
-        Returns:
-            queue: the live queue (used by ``dispatch_repairs``).
-        """
-        return self._repair_queue
-
-    def get_queued_bridges(self) -> list:
-        """Return the bridges waiting for a crew, in order.
-
-        Receives: nothing.
-        Returns:
-            list[EdgeGE]: front of the queue first.
-        """
-        return list(self._repair_queue)
-
-    def get_jobs(self) -> list:
-        """Return the repairs in progress.
-
-        Receives: nothing.
-        Returns:
-            list[RepairJob]: travelling, repairing or returning, in order.
-        """
-        return list(self._jobs.values())
-
-    def find_job(self, job_id: str):
-        """Return a repair in progress by id.
-
-        Receives:
-            job_id: identifier of the job.
-        Returns:
-            Optional[RepairJob]: the job, or None if it finished.
-        """
-        return self._jobs.get(job_id)
-
-    def get_trips(self) -> list:
-        """Return the ground transports that have not finished.
-
-        Receives: nothing.
-        Returns:
-            list[Trip]: moving or stalled, in order of creation.
-        """
-        return list(self._trips.values())
-
-    def find_trip(self, trip_id: str):
-        """Return an active transport by id.
-
-        Receives:
-            trip_id: identifier of the transport.
-        Returns:
-            Optional[Trip]: the transport, or None if it finished or never
-            existed.
-        """
-        return self._trips.get(trip_id)
+        return self._elevated.get_base()
 
     def get_towers(self) -> list:
         """Return the built towers.
 
         Receives: nothing.
         Returns:
-            list[Tower]: in plan order.
+            list[Tower]: in building order.
         """
         return list(self._towers)
 
-    def get_convoy(self):
-        """Return the enemy formation.
+    def find_tower(self, tower_id: str):
+        """Return a built tower by id.
+
+        Receives:
+            tower_id: id of its GE position.
+        Returns:
+            Optional[Tower]: the tower, or None if it is not a built tower.
+        """
+        return next((tower for tower in self._towers if tower.get_id() == tower_id), None)
+
+    def add_tower(self, tower) -> None:
+        """Store a newly built tower (used by ``funciones.build_tower``).
+
+        Receives:
+            tower: Tower on a position of this confrontation's GE.
+        Returns:
+            None.
+        """
+        self._towers.append(tower)
+
+    def get_suggested_tower_ids(self) -> list:
+        """Return the positions suggested by the tower plan of point 4.
 
         Receives: nothing.
         Returns:
-            Convoy: the convoy.
+            list[str]: GE ids in the order the plan chose them.
+        """
+        return list(self._suggested_tower_ids)
+
+    def get_convoy(self):
+        """Return the current enemy wave.
+
+        Receives: nothing.
+        Returns:
+            Convoy: the formation of the current wave.
         """
         return self._convoy
+
+    def set_convoy(self, convoy) -> None:
+        """Replace the destroyed wave (used by ``funciones.spawn_wave``).
+
+        Receives:
+            convoy: Convoy of the next wave at the maze entry.
+        Returns:
+            None.
+        """
+        self._convoy = convoy
+
+    # ----- rules of the scenario -----
 
     def get_alpha(self) -> float:
         """Return α of the danger weight.
@@ -250,15 +235,6 @@ class Simulation:
         """
         return self._beta
 
-    def get_combat_interval(self) -> float:
-        """Return the seconds between combat updates.
-
-        Receives: nothing.
-        Returns:
-            float: interval.
-        """
-        return self._combat_interval
-
     def get_time_limit(self) -> float:
         """Return the seconds until victory by resistance.
 
@@ -267,6 +243,109 @@ class Simulation:
             float: time limit.
         """
         return self._time_limit
+
+    def get_tower_settings(self) -> TowerSettings:
+        """Return the cost and limit K of the towers.
+
+        Receives: nothing.
+        Returns:
+            TowerSettings: rules to build towers.
+        """
+        return self._tower_settings
+
+    def get_wave_rules(self) -> WaveRules:
+        """Return how the enemy waves grow.
+
+        Receives: nothing.
+        Returns:
+            WaveRules: rules of the scenario.
+        """
+        return self._wave_rules
+
+    def get_soldier_costs(self) -> SoldierPurchaseCosts:
+        """Return the purchase price of each specialty.
+
+        Receives: nothing.
+        Returns:
+            SoldierPurchaseCosts: prices of the scenario.
+        """
+        return self._soldier_costs
+
+    # ----- collaborators -----
+
+    def get_budget(self):
+        """Return the money of the confrontation.
+
+        Receives: nothing.
+        Returns:
+            Budget: available, reserved and earned money.
+        """
+        return self._budget
+
+    def get_soldiers(self) -> Registry:
+        """Return every bought soldier.
+
+        Receives: nothing.
+        Returns:
+            Registry: soldiers by id, in purchase order.
+        """
+        return self._soldiers
+
+    def get_trips(self) -> Registry:
+        """Return the ground trips that have not finished.
+
+        Receives: nothing.
+        Returns:
+            Registry: Trip by id (transports and repair crew walks).
+        """
+        return self._trips
+
+    def get_repairs(self) -> RepairBoard:
+        """Return engineers, repair queue and repair jobs.
+
+        Receives: nothing.
+        Returns:
+            RepairBoard: everything about rebuilding bridges.
+        """
+        return self._repairs
+
+    def get_fleet(self) -> Fleet:
+        """Return the helicopters and their flights.
+
+        Receives: nothing.
+        Returns:
+            Fleet: the fleet.
+        """
+        return self._fleet
+
+    def get_ids(self) -> IdSequence:
+        """Return the generator of ids of this confrontation.
+
+        Receives: nothing.
+        Returns:
+            IdSequence: ids per prefix.
+        """
+        return self._ids
+
+    def get_combat_schedule(self) -> CombatSchedule:
+        """Return the times of the combat updates.
+
+        Receives: nothing.
+        Returns:
+            CombatSchedule: interval and next update.
+        """
+        return self._combat
+
+    def get_log(self) -> SimulationLog:
+        """Return the confrontation log.
+
+        Receives: nothing.
+        Returns:
+            SimulationLog: entries in chronological order.
+        """
+        return self._log
+
+    # ----- clock and state -----
 
     def get_clock(self) -> LogicalClock:
         """Return the logical clock.
@@ -295,44 +374,76 @@ class Simulation:
         """
         return self._status
 
-    def get_rewards(self) -> int:
-        """Return the rewards earned by destroying machines.
+    def set_status(self, status: SimulationStatus) -> None:
+        """Change the state (used by ``simulacion/funciones``).
+
+        Receives:
+            status: new state.
+        Returns:
+            None.
+        """
+        self._status = status
+
+    def require_status(self, *allowed: SimulationStatus) -> None:
+        """Fail if the confrontation is not in one of the allowed states.
+
+        Receives:
+            allowed: states where the operation is valid.
+        Returns:
+            None.
+        Raises:
+            SimulationStateError: otherwise.
+        """
+        if self._status not in allowed:
+            expected = ", ".join(status.value for status in allowed)
+            raise SimulationStateError(
+                f"operation not allowed in state {self._status.value} (expected {expected})"
+            )
+
+    def require_editable(self) -> None:
+        """Fail unless the player can still buy and give orders.
 
         Receives: nothing.
         Returns:
-            int: total earned (each machine pays once).
+            None.
+        Raises:
+            SimulationStateError: if the confrontation already ended.
         """
-        return self._rewards
-
-    def get_log(self) -> list:
-        """Return the whole log.
-
-        Receives: nothing.
-        Returns:
-            list[LogEntry]: in chronological order.
-        """
-        return list(self._log)
+        self.require_status(*_EDITABLE)
 
     def get_last_decision(self):
         """Return the last navigation decision of the convoy.
 
         Receives: nothing.
         Returns:
-            Optional[NavigationDecision]: None before the first decision.
+            Optional[NavigationDecision]: None before the first decision of
+            the current wave.
         """
         return self._last_decision
 
-    def find_tower(self, tower_id: str):
-        """Return a built tower by id.
+    def set_last_decision(self, decision) -> None:
+        """Remember the last navigation decision of the convoy.
 
         Receives:
-            tower_id: id of its GE position.
+            decision: NavigationDecision, or None when a new wave starts.
         Returns:
-            Optional[Tower]: the tower, or None if it is not a built tower.
+            None.
         """
-        return next((tower for tower in self._towers if tower.get_id() == tower_id), None)
+        self._last_decision = decision
 
     # ----- operations (delegated to funciones/) -----
+
+    def build_tower(self, vertex_id: str):
+        """Build a tower on a GE candidate chosen by the player.
+
+        Receives:
+            vertex_id: position of the tower.
+        Returns:
+            Tower: the new tower.
+        How it works:
+            Delegates to ``funciones.build_tower``.
+        """
+        return build_tower(self, vertex_id)
 
     def recruit_soldier(self, soldier_type: SoldierType):
         """Buy a soldier, who appears at the base.
@@ -357,6 +468,17 @@ class Simulation:
         """
         return recruit_engineer(self)
 
+    def recruit_helicopter(self):
+        """Buy a helicopter, which appears at the base.
+
+        Receives: nothing.
+        Returns:
+            Helicopter: the new aircraft.
+        How it works:
+            Delegates to ``funciones.recruit_helicopter``.
+        """
+        return recruit_helicopter(self)
+
     def order_transport(self, origin_id: str, destination_id: str, mode: TravelMode,
                         soldier_ids: list):
         """Send soldiers by ground from one GE position to another.
@@ -373,16 +495,32 @@ class Simulation:
         """
         return order_transport(self, origin_id, destination_id, mode, soldier_ids)
 
+    def order_flight(self, helicopter_id: str, origin_id: str, destination_id: str,
+                     soldier_ids: list):
+        """Authorize a helicopter operation (pickup, distribution and return).
+
+        Receives:
+            helicopter_id: aircraft to use.
+            origin_id: pickup position.
+            destination_id: tower chosen for the soldiers.
+            soldier_ids: soldiers to carry (1 to 4).
+        Returns:
+            Flight: the authorized operation.
+        How it works:
+            Delegates to ``funciones.order_flight``.
+        """
+        return order_flight(self, helicopter_id, origin_id, destination_id, soldier_ids)
+
     def retry_stalled_trips(self) -> list:
-        """Retry the transports stopped without a route.
+        """Retry the trips stopped without a route.
 
         Receives: nothing.
         Returns:
-            list[Trip]: transports that found a route again.
+            list[Trip]: trips that found a route again.
         How it works:
-            Delegates to ``funciones.retry_stalled_trips``. The bridge
-            reconstruction of point 8 will call it on every connectivity
-            change.
+            Delegates to ``funciones.retry_stalled_trips`` (the bridge
+            reconstruction calls it on every connectivity change; also used
+            by the tests to simulate a change).
         """
         return retry_stalled_trips(self, self.get_time())
 
@@ -408,185 +546,3 @@ class Simulation:
             Delegates to ``funciones.advance_simulation``.
         """
         return advance_simulation(self, seconds)
-
-    # ----- state changes used only by simulacion/funciones -----
-
-    def set_status(self, status: SimulationStatus) -> None:
-        """Change the state.
-
-        Receives:
-            status: new state.
-        Returns:
-            None.
-        """
-        self._status = status
-
-    def add_rewards(self, amount: int) -> None:
-        """Add earned rewards to the total and to the available budget.
-
-        Receives:
-            amount: reward of the destroyed machines.
-        Returns:
-            None.
-        How it works:
-            Every destroyed machine adds its reward once (point 10); the
-            total is also kept apart to show how much was earned.
-        """
-        self._rewards += amount
-        self._budget.earn(amount)
-
-    def register_soldier(self, soldier) -> None:
-        """Add a bought soldier to the registry.
-
-        Receives:
-            soldier: new Soldier.
-        Returns:
-            None.
-        Raises:
-            ValueError: if the id is already registered.
-        """
-        if soldier.get_id() in self._soldiers:
-            raise ValueError(f"soldier {soldier.get_id()} already exists")
-        self._soldiers[soldier.get_id()] = soldier
-
-    def register_trip(self, trip) -> None:
-        """Add an accepted transport.
-
-        Receives:
-            trip: new Trip.
-        Returns:
-            None.
-        """
-        self._trips[trip.get_id()] = trip
-
-    def drop_trip(self, trip_id: str) -> None:
-        """Forget a finished transport.
-
-        Receives:
-            trip_id: id of the completed transport.
-        Returns:
-            None.
-        """
-        self._trips.pop(trip_id, None)
-
-    def register_engineer(self, engineer) -> None:
-        """Add a bought engineer.
-
-        Receives:
-            engineer: new Engineer.
-        Returns:
-            None.
-        """
-        self._engineers[engineer.get_id()] = engineer
-
-    def next_engineer_id(self) -> str:
-        """Return a new engineer id.
-
-        Receives: nothing.
-        Returns:
-            str: ``engineer-<number>`` with zero padding.
-        """
-        self._engineer_counter += 1
-        return f"engineer-{self._engineer_counter:02d}"
-
-    def register_job(self, job) -> None:
-        """Add a repair in progress.
-
-        Receives:
-            job: new RepairJob.
-        Returns:
-            None.
-        """
-        self._jobs[job.get_id()] = job
-
-    def drop_job(self, job_id: str) -> None:
-        """Forget a finished repair (its crew is back at the base).
-
-        Receives:
-            job_id: id of the job.
-        Returns:
-            None.
-        """
-        self._jobs.pop(job_id, None)
-
-    def next_job_id(self) -> str:
-        """Return a new repair job id.
-
-        Receives: nothing.
-        Returns:
-            str: ``repair-<number>`` with zero padding.
-        """
-        self._job_counter += 1
-        return f"repair-{self._job_counter:02d}"
-
-    def next_trip_id(self) -> str:
-        """Return a new transport id.
-
-        Receives: nothing.
-        Returns:
-            str: ``trip-<number>`` with zero padding (``trip-01``).
-        """
-        self._trip_counter += 1
-        return f"trip-{self._trip_counter:02d}"
-
-    def record(self, entry: LogEntry) -> None:
-        """Append an entry to the log.
-
-        Receives:
-            entry: LogEntry to keep.
-        Returns:
-            None.
-        """
-        self._log.append(entry)
-
-    def set_last_decision(self, decision) -> None:
-        """Remember the last navigation decision of the convoy.
-
-        Receives:
-            decision: NavigationDecision.
-        Returns:
-            None.
-        """
-        self._last_decision = decision
-
-    def next_combat_time(self) -> float:
-        """Return the time of the next combat update.
-
-        Receives: nothing.
-        Returns:
-            float: k · combat_interval for the next k.
-        How it works:
-            The time is computed from an index instead of adding the
-            interval again and again, so 0.1 s steps never drift because
-            of floating point rounding.
-        """
-        self._combat_index += 1
-        return self._combat_index * self._combat_interval
-
-    def next_soldier_id(self, soldier_type: SoldierType) -> str:
-        """Return a new soldier id for a specialty.
-
-        Receives:
-            soldier_type: specialty.
-        Returns:
-            str: ``<type>-<number>`` with zero padding (``infantry-01``).
-        """
-        count = self._soldier_counters.get(soldier_type, 0) + 1
-        self._soldier_counters[soldier_type] = count
-        return f"{soldier_type.value}-{count:02d}"
-
-    def require_status(self, *allowed: SimulationStatus) -> None:
-        """Fail if the confrontation is not in one of the allowed states.
-
-        Receives:
-            allowed: states where the operation is valid.
-        Returns:
-            None.
-        Raises:
-            SimulationStateError: otherwise.
-        """
-        if self._status not in allowed:
-            expected = ", ".join(status.value for status in allowed)
-            raise SimulationStateError(
-                f"operation not allowed in state {self._status.value} (expected {expected})"
-            )

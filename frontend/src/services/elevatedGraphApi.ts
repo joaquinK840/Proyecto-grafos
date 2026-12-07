@@ -1,4 +1,5 @@
-import type { SpanningTree, TravelMode } from "../types/spanningTree";
+import type { TravelMode } from "../types/simulation";
+import type { SpanningTree } from "../types/spanningTree";
 import type { TowerPlan } from "../types/towerPlan";
 import { request } from "./httpClient";
 

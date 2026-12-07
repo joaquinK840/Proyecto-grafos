@@ -20,9 +20,9 @@ def fastest_route(entry: VertexGM, exit_vertex: VertexGM) -> PathResult:
         PathResult: route whose cost is the sum of t(e) = l(e) / v(e).
     How it works:
         Reuses ``require_path`` (Dijkstra) with ``EdgeGM.get_travel_time``
-        as weight, so it fails when the exit is unreachable. When the danger
-        estimation exists, the route with w(e) will be another function that
-        passes a different weight to the same algorithm.
+        as weight, so it fails when the exit is unreachable. The convoy's
+        danger-weighted choice w(e) lives in `core/navegacion`; this is
+        the plain time route used to validate GM and to show the maze.
     Raises:
         GraphValidationError: if the exit cannot be reached.
     """

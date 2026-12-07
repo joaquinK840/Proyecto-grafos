@@ -18,7 +18,8 @@ export type NodeTone =
   | "convoy"
   | "troop"
   | "troop-stalled"
-  | "crew";
+  | "crew"
+  | "helicopter";
 
 /** Visual category of an edge. */
 export type LinkTone = "path" | "bridge" | "corridor";
@@ -63,6 +64,8 @@ export interface CanvasNode {
   /** Optional sprite URL drawn over the node (soldiers, convoy). */
   icon?: string;
   dimmed?: boolean;
+  /** Drawn with a dashed ring: a position proposed by the tower plan. */
+  suggested?: boolean;
   size?: NodeSize;
 }
 
@@ -91,7 +94,7 @@ export interface CanvasCircle {
 
 /** One entry of the legend. */
 export type LegendItem =
-  | { kind: "node"; tone: NodeTone; label: string }
+  | { kind: "node"; tone: NodeTone; suggested?: boolean; label: string }
   | {
       kind: "link";
       tone: LinkTone;

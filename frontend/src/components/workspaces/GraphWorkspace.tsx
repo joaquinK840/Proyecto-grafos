@@ -7,7 +7,7 @@ import { buildMazeView } from "../../presentation/mazeGraphView";
 import { buildSpanningTreeScene } from "../../presentation/spanningTreeView";
 import type { GraphKind } from "../../types/graph";
 import type { ScenarioSummary } from "../../types/scenario";
-import type { TravelMode } from "../../types/spanningTree";
+import type { TravelMode } from "../../types/simulation";
 import { EdgeList } from "../graph/EdgeList";
 import { GraphCanvas } from "../graph/GraphCanvas";
 import { GraphLegend } from "../graph/GraphLegend";

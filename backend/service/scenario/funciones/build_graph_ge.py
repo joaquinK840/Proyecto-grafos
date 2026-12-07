@@ -3,13 +3,13 @@ if __package__.startswith("backend."):
     from ....core.vertice.GE.vertexGE import VertexGE
     from ....core.arista.GE.edgeGE import EdgeGE
     from ....schemas.graph_ge_schema import GraphGEInput
-    from .as_scenario_error import as_scenario_error
+    from .build_graph import build_graph
 else:
     from core.grafo.GE.graphGE import GraphGE
     from core.vertice.GE.vertexGE import VertexGE
     from core.arista.GE.edgeGE import EdgeGE
     from schemas.graph_ge_schema import GraphGEInput
-    from service.scenario.funciones.as_scenario_error import as_scenario_error
+    from service.scenario.funciones.build_graph import build_graph
 
 
 def build_graph_ge(data: GraphGEInput) -> GraphGE:
@@ -18,43 +18,34 @@ def build_graph_ge(data: GraphGEInput) -> GraphGE:
     Receives:
         data: GE section of the scenario JSON (already shape-checked).
     Returns:
-        GraphGE: graph with every vertex and edge, globally validated.
+        GraphGE: graph with every vertex and edge, globally validated
+        (exactly one base).
     How it works:
-        1. Creates every VertexGE and adds it to the graph.
-        2. Creates every EdgeGE using the stored vertices as endpoints.
-        3. Runs ``GraphGE.validate`` (exactly one base).
-        Each step runs inside ``as_scenario_error`` so a broken rule is
-        reported with the element that caused it. All the rules come from
-        the core classes; nothing is validated twice here.
+        Gives ``build_graph`` the two GE constructors: ``_vertex`` maps the
+        JSON vertex to a VertexGE and ``_edge`` maps the JSON edge to an
+        EdgeGE whose endpoints are the stored vertices.
     Raises:
         ScenarioValidationError: if any element or global rule is invalid.
     """
-    graph = GraphGE()
-    for vertex in data.vertices:
-        with as_scenario_error(f"GE vertex {vertex.id}"):
-            graph.add_vertex(VertexGE(
-                vertex.id,
-                vertex.x,
-                vertex.y,
-                vertex.position_type,
-                surveillance_radius=vertex.surveillance_radius,
-                height=vertex.height,
-            ))
+    return build_graph(GraphGE(), "GE", data, _vertex, _edge)
 
-    for edge in data.edges:
-        with as_scenario_error(f"GE edge {edge.id}"):
-            graph.add_edge(EdgeGE(
-                edge.id,
-                graph.get_vertex(edge.v1),
-                graph.get_vertex(edge.v2),
-                edge.connection_type,
-                foot_time=edge.foot_time,
-                moto_time=edge.moto_time,
-                max_resistance=edge.max_resistance,
-                current_resistance=edge.current_resistance,
-                enabled=edge.enabled,
-            ))
 
-    with as_scenario_error("GE"):
-        graph.validate()
-    return graph
+def _vertex(vertex) -> VertexGE:
+    """Create a VertexGE from its JSON input (receives VertexGEInput, returns VertexGE)."""
+    return VertexGE(vertex.id, vertex.x, vertex.y, vertex.position_type,
+                    surveillance_radius=vertex.surveillance_radius, height=vertex.height)
+
+
+def _edge(edge, graph: GraphGE) -> EdgeGE:
+    """Create an EdgeGE from its JSON input.
+
+    Receives:
+        edge: EdgeGEInput.
+        graph: GE that already holds the endpoints.
+    Returns:
+        EdgeGE: edge between the stored vertices ``v1`` and ``v2``.
+    """
+    return EdgeGE(edge.id, graph.get_vertex(edge.v1), graph.get_vertex(edge.v2),
+                  edge.connection_type, foot_time=edge.foot_time, moto_time=edge.moto_time,
+                  max_resistance=edge.max_resistance,
+                  current_resistance=edge.current_resistance, enabled=edge.enabled)

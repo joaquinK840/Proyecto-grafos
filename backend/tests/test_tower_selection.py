@@ -14,6 +14,7 @@ from backend.schemas.scenario_schema import ScenarioPayload
 from backend.service.elevated_graph.elevated_graph import ElevatedGraphService
 from backend.service.scenario.scenario import ScenarioService
 from backend.tests.scenario_fixtures import scenario_copy
+from backend.tests.support import ids
 
 
 def corridor(corridor_id: str, midpoint: tuple, length: float = 10) -> EdgeGM:
@@ -30,11 +31,6 @@ def corridor(corridor_id: str, midpoint: tuple, length: float = 10) -> EdgeGM:
     start = VertexGM(f"{corridor_id}-a", x - 1, y)
     end = VertexGM(f"{corridor_id}-b", x + 1, y)
     return EdgeGM(corridor_id, start, end, length=length, speed=1)
-
-
-def ids(items) -> list:
-    """Return the identifiers of vertices or edges."""
-    return [item.get_id() for item in items]
 
 
 class VertexGETowerDataTests(unittest.TestCase):

@@ -1,6 +1,6 @@
-import { formatNumber, formatSeconds } from "../../presentation/formatters";
+import { formatNumber, formatSeconds, formatRoute } from "../../presentation/formatters";
 import { ENEMY_SPRITES } from "../../presentation/unitSprites";
-import type { ConvoyState } from "../../types/simulation";
+import type { ConvoyState, WaveComposition } from "../../types/simulation";
 import { Panel } from "../ui/Panel";
 import { UnitSprite } from "../ui/UnitSprite";
 
@@ -11,8 +11,27 @@ interface ConvoyPanelProps {
 }
 
 /**
- * State of the enemy formation: where it is and the health of each machine,
- * each one with its pixel art sprite (grayed out once destroyed).
+ * Text of a wave composition.
+ *
+ * @param wave Machines by type.
+ * @returns For example "10 robots, 2 camiones" (types with 0 are skipped).
+ */
+function describeWave(wave: WaveComposition): string {
+  const parts = [
+    [wave.robot, "robot", "robots"],
+    [wave.truck, "camión", "camiones"],
+    [wave.tank, "tanque", "tanques"],
+  ] as const;
+  return parts
+    .filter(([count]) => count > 0)
+    .map(([count, one, many]) => `${count} ${count === 1 ? one : many}`)
+    .join(", ");
+}
+
+/**
+ * State of the current wave: its number, where it is, the health of each
+ * machine, each one with its pixel art sprite (grayed out once destroyed),
+ * and what the next wave will bring when this one is destroyed.
  *
  * @param props.convoy Convoy state returned by the API.
  */
@@ -23,11 +42,17 @@ export function ConvoyPanel({ convoy }: ConvoyPanelProps) {
       : `En ${convoy.current_vertex}`;
 
   return (
-    <Panel title="Convoy" description={`${convoy.alive_count} de ${convoy.units.length} máquinas vivas.`}>
+    <Panel
+      title={`Convoy · oleada ${convoy.wave}`}
+      description={`${convoy.alive_count} de ${convoy.units.length} máquinas vivas.`}
+    >
       <div className="space-y-3">
         <p className="text-sm text-slate-300">{where}</p>
-        <p className="text-xs text-slate-400">Recorrido: {convoy.visited.join(" → ")}</p>
-        <ul className="max-h-72 space-y-2 overflow-y-auto pr-1">
+        <p className="text-xs text-slate-400">
+          Siguiente oleada ({convoy.wave + 1}): {describeWave(convoy.next_wave)}. Sale en cuanto esta sea destruida.
+        </p>
+        <p className="text-xs text-slate-400">Recorrido: {formatRoute(convoy.visited)}</p>
+        <ul className="space-y-2">
           {convoy.units.map((unit) => {
             const ratio = unit.resistance / unit.max_resistance;
             return (

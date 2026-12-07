@@ -26,6 +26,8 @@ def handle_convoy_arrival(simulation, event: ScheduledEvent) -> None:
     Returns:
         None.
     How it works:
+        0. An event of another wave (left pending when that wave was
+           destroyed inside a corridor) is ignored.
         1. ``convoy.update`` completes the corridor (the vertex it left
            becomes the previous one).
         2. If it is at the exit with living machines, the confrontation ends
@@ -38,9 +40,11 @@ def handle_convoy_arrival(simulation, event: ScheduledEvent) -> None:
     """
     time = event.time
     convoy = simulation.get_convoy()
+    if event.subject_id != str(convoy.get_wave()):
+        return
     maze = simulation.get_maze()
     if convoy.update(time):
-        simulation.record(LogEntry(time, LogKind.CONVOY_ARRIVAL, {
+        simulation.get_log().record(LogEntry(time, LogKind.CONVOY_ARRIVAL, {
             "vertex": convoy.get_current_vertex().get_id(),
             "previous": convoy.get_previous_vertex().get_id(),
         }))
@@ -58,7 +62,7 @@ def handle_convoy_arrival(simulation, event: ScheduledEvent) -> None:
     )
     convoy.start_corridor(decision.edge, time)
     simulation.set_last_decision(decision)
-    simulation.record(LogEntry(time, LogKind.CONVOY_DECISION, {
+    simulation.get_log().record(LogEntry(time, LogKind.CONVOY_DECISION, {
         "from_vertex": decision.from_vertex,
         "corridor_id": decision.edge.get_id(),
         "next_vertex": decision.next_vertex,
@@ -69,5 +73,5 @@ def handle_convoy_arrival(simulation, event: ScheduledEvent) -> None:
         "arrival_time": convoy.get_arrival_time(),
     }))
     simulation.get_clock().schedule(
-        ScheduledEvent(convoy.get_arrival_time(), EventKind.CONVOY_ARRIVAL)
+        ScheduledEvent(convoy.get_arrival_time(), EventKind.CONVOY_ARRIVAL, str(convoy.get_wave()))
     )

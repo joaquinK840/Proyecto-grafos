@@ -12,6 +12,7 @@ from backend.schemas.scenario_schema import ScenarioPayload
 from backend.schemas.simulation_state_schema import SimulationStateResponse
 from backend.service.scenario.scenario import ScenarioService
 from backend.service.simulation.simulation import SimulationService
+from backend.tests.support import build_towers, fund_towers
 
 SCENARIOS_DIR = pathlib.Path(__file__).resolve().parents[2] / "scenarios"
 
@@ -20,9 +21,9 @@ class SimulationServiceTests(unittest.TestCase):
     """Full confrontation over the complete example scenario."""
 
     def setUp(self):
-        """Load ejemplo-completo.json and create the service."""
+        """Load ejemplo-completo.json (with money for its 4 towers) and create the service."""
         self.scenarios = ScenarioRepository()
-        data = json.loads((SCENARIOS_DIR / "ejemplo-completo.json").read_text(encoding="utf-8"))
+        data = fund_towers(json.loads((SCENARIOS_DIR / "ejemplo-completo.json").read_text(encoding="utf-8")))
         ScenarioService(self.scenarios).load(ScenarioPayload.model_validate(data))
         self.service = SimulationService(self.scenarios, SimulationRepository())
 
@@ -37,15 +38,18 @@ class SimulationServiceTests(unittest.TestCase):
         with self.assertRaises(SimulationNotCreatedError):
             self.service.get()
 
-    def test_create_builds_towers_and_convoy_from_the_scenario(self):
+    def test_create_prepares_the_first_wave_and_no_towers(self):
         simulation = self.service.create()
-        self.assertEqual([t.get_id() for t in simulation.get_towers()], ["T1", "T3", "T2", "T4"])
-        self.assertEqual(len(simulation.get_convoy().get_units()), 11)
-        self.assertEqual(simulation.get_combat_interval(), 0.1)
+        self.assertEqual(simulation.get_towers(), [])
+        self.assertEqual(simulation.get_suggested_tower_ids(), ["T1", "T3", "T2", "T4"])
+        self.assertEqual(simulation.get_convoy().get_wave(), 1)
+        self.assertEqual(len(simulation.get_convoy().get_units()), 5)  # 5 robots
+        self.assertEqual(simulation.get_fleet().get_helicopters().all(), [])
+        self.assertEqual(simulation.get_combat_schedule().get_interval(), 0.1)
         self.assertEqual(simulation.get_status(), SimulationStatus.SETUP)
 
     def test_state_shows_cadence_cooldown_range_and_transports(self):
-        self.service.create()
+        build_towers(self.service.create())
         for soldier_type in (SoldierType.INFANTRY, SoldierType.SNIPER,
                              SoldierType.ARTILLERY, SoldierType.SNIPER):
             self.service.recruit(soldier_type)  # 1200 of 1500
@@ -55,7 +59,9 @@ class SimulationServiceTests(unittest.TestCase):
         # T4 (74, 24) is far: B-P1-P2-P3-T4 by motorcycle takes 13 s.
         self.service.order_transport("B", "T4", TravelMode.MOTO, ["sniper-02"])
         self.service.start()
-        simulation, entries = self.service.advance(5.1)  # arrive at 5, first shot at 5.1
+        # They arrive at 5; at 5.1 the artillery wipes out wave 1 (5 robots) and
+        # wave 2 leaves IN at once; at 5.2 the sniper shoots at wave 2.
+        simulation, entries = self.service.advance(5.2)
         state = SimulationStateResponse.from_entity(simulation, entries)
         towers = {tower.id: tower for tower in state.towers}
 
@@ -77,7 +83,7 @@ class SimulationServiceTests(unittest.TestCase):
         self.assertEqual(roster["sniper-01"].location_id, "T1")
 
     def test_runs_until_a_result(self):
-        self.service.create()
+        build_towers(self.service.create())
         for _ in range(3):
             self.service.recruit(SoldierType.ARTILLERY)  # the whole budget
         for index, tower_id in enumerate(("T1", "T2", "T3"), start=1):

@@ -14,14 +14,12 @@ class SoldierStats:
     per-soldier state (position, cooldown...) lives in ``Soldier``.
 
     Attributes:
-        cost: purchase price.
         damage: damage of each attack.
         base_range: R_base, range before the tower height bonus.
         attack_frequency: attacks per second.
         targeting: how targets are chosen (TargetingMode).
     """
 
-    cost: int
     damage: float
     base_range: float
     attack_frequency: float

@@ -4,18 +4,18 @@ if __package__.startswith("backend."):
     from ..arista.GE.funciones.select_ge_weight import select_ge_weight
     from ..arista.GE.travel_mode import TravelMode
     from ..estructurasAux.queue.queue import queue
+    from ..movimiento.leg import Leg
     from .trip_purpose import TripPurpose
     from .trip_status import TripStatus
-    from ...utils.geometry import point_along_segment
-    from ...utils.number_validator import validate_identifier, validate_non_negative
+    from ...utils.number_validator import validate_enum, validate_identifier
 else:
     from core.arista.GE.funciones.select_ge_weight import select_ge_weight
     from core.arista.GE.travel_mode import TravelMode
     from core.estructurasAux.queue.queue import queue
+    from core.movimiento.leg import Leg
     from core.traslado.trip_purpose import TripPurpose
     from core.traslado.trip_status import TripStatus
-    from utils.geometry import point_along_segment
-    from utils.number_validator import validate_identifier, validate_non_negative
+    from utils.number_validator import validate_enum, validate_identifier
 
 
 class Trip:
@@ -29,7 +29,7 @@ class Trip:
         - the vertex where it is (or the one it left, while on an edge);
         - the pending route as a FIFO ``queue`` of (edge, next vertex) legs,
           consumed one leg at a time, O(1) each;
-        - the current leg: edge, target vertex, departure and arrival;
+        - the current ``Leg`` (edge, target vertex, departure and arrival);
         - its TripStatus.
     It only stores state; deciding what to do at each vertex lives in
     ``funciones.continue_trip``.
@@ -57,10 +57,8 @@ class Trip:
             TypeError / ValueError: if the id, mode or purpose are invalid or
             the route does not start at the origin.
         """
-        if not isinstance(mode, TravelMode):
-            raise TypeError("mode must be a TravelMode")
-        if not isinstance(purpose, TripPurpose):
-            raise TypeError("purpose must be a TripPurpose")
+        validate_enum(mode, TravelMode, "mode")
+        validate_enum(purpose, TripPurpose, "purpose")
         self._id = validate_identifier(trip_id, "trip_id")
         self._mode = mode
         self._purpose = purpose
@@ -71,10 +69,7 @@ class Trip:
         self._destination = destination
         self._current = origin
         self._remaining = queue()
-        self._edge = None
-        self._target = None
-        self._departure: Optional[float] = None
-        self._arrival: Optional[float] = None
+        self._leg: Optional[Leg] = None
         self._status = TripStatus.MOVING
         self.replan(route)
 
@@ -168,7 +163,7 @@ class Trip:
         Returns:
             Optional[EdgeGE]: current edge, or None when standing at a vertex.
         """
-        return self._edge
+        return None if self._leg is None else self._leg.via
 
     def get_target(self):
         """Return the vertex at the end of the current edge.
@@ -177,16 +172,7 @@ class Trip:
         Returns:
             Optional[VertexGE]: next vertex, or None when standing.
         """
-        return self._target
-
-    def get_departure(self) -> Optional[float]:
-        """Return when the current edge was entered.
-
-        Receives: nothing.
-        Returns:
-            Optional[float]: time, or None when standing.
-        """
-        return self._departure
+        return None if self._leg is None else self._leg.target
 
     def get_arrival_time(self) -> Optional[float]:
         """Return when the current edge will be completed.
@@ -195,7 +181,7 @@ class Trip:
         Returns:
             Optional[float]: time, or None when standing.
         """
-        return self._arrival
+        return None if self._leg is None else self._leg.arrival
 
     def get_remaining_edges(self) -> list:
         """Return the edges still pending after the current one.
@@ -216,8 +202,8 @@ class Trip:
             it as the planned route.
         """
         route = [self._current.get_id()]
-        if self._target is not None:
-            route.append(self._target.get_id())
+        if self._leg is not None:
+            route.append(self._leg.target.get_id())
         route.extend(vertex.get_id() for _, vertex in self._remaining)
         return route
 
@@ -238,9 +224,9 @@ class Trip:
             Optional[float]: arrival of the current edge plus the time of the
             pending legs, or None when it is not moving (stalled or done).
         """
-        if self._arrival is None:
+        if self._leg is None:
             return None
-        return self._arrival + self.get_remaining_time()
+        return self._leg.arrival + self.get_remaining_time()
 
     def is_at_destination(self) -> bool:
         """Tell whether it is standing at its destination.
@@ -250,7 +236,7 @@ class Trip:
             bool: True if no edge is being crossed and the current vertex is
             the destination.
         """
-        return self._edge is None and self._current is self._destination
+        return self._leg is None and self._current is self._destination
 
     def position(self, now: float) -> tuple:
         """Return where the soldiers of the operation are.
@@ -261,15 +247,9 @@ class Trip:
             tuple[float, float]: the current vertex coordinates, or the
             interpolated point on the edge (constant speed).
         """
-        if self._edge is None:
+        if self._leg is None:
             return self._current.get_coordinates()
-        return point_along_segment(
-            self._current.get_coordinates(),
-            self._target.get_coordinates(),
-            self._departure,
-            self._arrival - self._departure,
-            now,
-        )
+        return self._leg.position(now)
 
     # ----- state changes (used by traslado/funciones and simulacion/funciones) -----
 
@@ -283,7 +263,7 @@ class Trip:
         Raises:
             ValueError: if it is crossing an edge or the route starts elsewhere.
         """
-        if self._edge is not None:
+        if self._leg is not None:
             raise ValueError(f"trip {self._id} cannot change its route inside an edge")
         if route.vertices[0] is not self._current:
             raise ValueError(f"route of trip {self._id} must start at {self._current.get_id()}")
@@ -291,15 +271,6 @@ class Trip:
         for edge, vertex in zip(route.edges, route.vertices[1:]):
             pending.enqueue((edge, vertex))
         self._remaining = pending
-
-    def peek_next_edge(self):
-        """Return the next pending edge without consuming it.
-
-        Receives: nothing.
-        Returns:
-            Optional[EdgeGE]: next edge, or None if nothing is pending.
-        """
-        return None if self._remaining.is_empty() else self._remaining.peek()[0]
 
     def start_leg(self, now: float) -> None:
         """Enter the next pending edge.
@@ -316,14 +287,12 @@ class Trip:
         Raises:
             ValueError: if it is already on an edge or nothing is pending.
         """
-        departure = validate_non_negative(now, "now")
-        if self._edge is not None:
+        if self._leg is not None:
             raise ValueError(f"trip {self._id} is already crossing an edge")
         if self._remaining.is_empty():
             raise ValueError(f"trip {self._id} has no pending edge")
-        self._edge, self._target = self._remaining.dequeue()
-        self._departure = departure
-        self._arrival = departure + self._time_of(self._edge)
+        edge, target = self._remaining.dequeue()
+        self._leg = Leg.starting(self._current, target, now, self._time_of(edge), via=edge)
         self._status = TripStatus.MOVING
 
     def finish_leg(self):
@@ -335,11 +304,10 @@ class Trip:
         Raises:
             ValueError: if it is not crossing an edge.
         """
-        if self._edge is None:
+        if self._leg is None:
             raise ValueError(f"trip {self._id} is not crossing an edge")
-        self._current = self._target
-        self._edge = self._target = None
-        self._departure = self._arrival = None
+        self._current = self._leg.target
+        self._leg = None
         return self._current
 
     def stall(self) -> None:
@@ -351,7 +319,7 @@ class Trip:
         Raises:
             ValueError: if it is crossing an edge.
         """
-        if self._edge is not None:
+        if self._leg is not None:
             raise ValueError(f"trip {self._id} cannot stop inside an edge")
         self._status = TripStatus.STALLED
 
